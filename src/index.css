@@ -1,1 +1,8 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', sans-serif;
+  --color-ink: #0d211d;
+  --color-wine: #812032;
+  --color-muted: #707879;
+}
