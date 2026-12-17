@@ -1,37 +1,18 @@
-import { NetworkIntegrityError } from '../lib/community'
 import type { useMyNetwork } from '../lib/useNetwork'
 import { InviteCard, NetworkCard } from './NetworkCard'
+import { RequestError } from './RequestError'
 
 const sectionHeadingClass =
   'mb-0.5 text-2xl leading-[34px] font-bold tracking-[-0.035em] sm:text-[28px]'
 const membersGridClass = 'grid grid-cols-2 items-start gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3'
 const loadMoreButtonClass =
-  'mx-auto mt-5 flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-[#641e2e] px-4 font-semibold text-white transition-colors hover:bg-wine disabled:opacity-60 sm:px-5'
-
-export function RequestError({ error, retry }: { error: Error; retry: () => void }) {
-  return (
-    <p role="alert" className="py-2 text-sm">
-      {error instanceof NetworkIntegrityError
-        ? 'These invitation records are inconsistent.'
-        : 'Couldn’t load this information.'}{' '}
-      <button
-        type="button"
-        className="font-bold text-wine underline underline-offset-2 hover:text-[#641e2e]"
-        onClick={retry}
-      >
-        Retry
-      </button>
-    </p>
-  )
-}
+  'mx-auto mt-5 flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-wine-dark px-4 font-semibold text-white transition-colors hover:bg-wine disabled:opacity-60 sm:px-5'
 
 export function MyNetworkSection({
   network,
-  onOpen,
   onInvite,
 }: {
   network: ReturnType<typeof useMyNetwork>
-  onOpen: (id: string) => void
   onInvite: () => void
 }) {
   const { voucher, members, query, extended } = network
@@ -49,9 +30,7 @@ export function MyNetworkSection({
               className="aspect-square rounded-3xl bg-stone-100 motion-safe:animate-pulse"
             />
           )}
-          {voucher.data && (
-            <NetworkCard member={voucher.data} onOpen={onOpen} subtitle="Vouched for you" />
-          )}
+          {voucher.data && <NetworkCard member={voucher.data} subtitle="Vouched for you" />}
           {query.isPending &&
             [0, 1].map((i) => (
               <div
@@ -62,12 +41,7 @@ export function MyNetworkSection({
               />
             ))}
           {members.map((member) => (
-            <NetworkCard
-              key={member.id}
-              member={member}
-              onOpen={onOpen}
-              subtitle="You vouched for them"
-            />
+            <NetworkCard key={member.id} member={member} subtitle="You vouched for them" />
           ))}
           <InviteCard onClick={onInvite} />
         </div>
@@ -113,7 +87,6 @@ export function MyNetworkSection({
             <NetworkCard
               key={member.id}
               member={member}
-              onOpen={onOpen}
               subtitle={`Vouched for by ${vouchedBy.join(' & ')}`}
             />
           ))}

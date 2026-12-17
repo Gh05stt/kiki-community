@@ -80,45 +80,47 @@ export interface ExtendedMember {
   vouchedBy: string[]
 }
 
-export function useExtendedNetwork(connections: Member[]) {
-  const results = useQueries({
+export function useExtendedNetwork(connections: Member[], isConnectionsPending = false) {
+  const combined = useQueries({
     queries: connections.map((connection) => ({
       queryKey: ['vouched-preview', connection.id],
       queryFn: () => getVouchedMembers(connection.id),
     })),
-  })
+    combine: (results) => {
+      const directIds = new Set([DEMO_USER_ID, ...connections.map((c) => c.id)])
+      const byId = new Map<string, ExtendedMember>()
 
-  const directIds = new Set([DEMO_USER_ID, ...connections.map((c) => c.id)])
-  const byId = new Map<string, ExtendedMember>()
+      results.forEach((result, index) => {
+        const voucher = connections[index]
+        if (!voucher || !result.data) return
+        const firstName = voucher.firstName
+        for (const item of result.data.items) {
+          if (directIds.has(item.id)) continue
+          const existing = byId.get(item.id)
+          if (existing) {
+            if (!existing.vouchedBy.includes(firstName)) existing.vouchedBy.push(firstName)
+          } else {
+            byId.set(item.id, { member: item, vouchedBy: [firstName] })
+          }
+        }
+      })
 
-  results.forEach((result, index) => {
-    const voucher = connections[index]
-    if (!voucher || !result.data) return
-    const firstName = voucher.firstName
-    for (const item of result.data.items) {
-      if (directIds.has(item.id)) continue
-      const existing = byId.get(item.id)
-      if (existing) {
-        if (!existing.vouchedBy.includes(firstName)) existing.vouchedBy.push(firstName)
-      } else {
-        byId.set(item.id, { member: item, vouchedBy: [firstName] })
+      return {
+        items: [...byId.values()],
+        isPending:
+          isConnectionsPending || (connections.length > 0 && results.some((r) => r.isPending)),
+        isError: results.some((r) => r.isError),
+        error: results.find((r) => r.error)?.error ?? null,
+        refetch: () => {
+          for (const r of results) {
+            if (r.isError) void r.refetch()
+          }
+        },
       }
-    }
+    },
   })
 
-  const isPending = connections.length > 0 && results.some((r) => r.isPending)
-  const isError = results.some((r) => r.isError)
-  const firstError = results.find((r) => r.error)?.error ?? null
-
-  return {
-    items: [...byId.values()],
-    isPending,
-    isError,
-    error: firstError,
-    refetch: () => {
-      for (const r of results) void r.refetch()
-    },
-  }
+  return combined
 }
 
 export function useDirectConnections(userId = DEMO_USER_ID) {
@@ -133,7 +135,7 @@ export function useDirectConnections(userId = DEMO_USER_ID) {
 
 export function useMyNetwork() {
   const { voucher, members, query, directConnections } = useDirectConnections(DEMO_USER_ID)
-  const extended = useExtendedNetwork(directConnections)
+  const extended = useExtendedNetwork(directConnections, voucher.isPending || query.isPending)
   const isReady = !voucher.isPending && !query.isPending && !extended.isPending
   return { voucher, members, query, extended, isReady }
 }

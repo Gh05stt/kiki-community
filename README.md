@@ -14,11 +14,15 @@ An invite-only community and member profile web app for Kiki, built with React 1
    ```bash
    npm ci
    ```
-3. Create a `.env` file in the project root with your Supabase credentials:
+3. Copy `.env.example` to `.env` in the project root and fill in your Supabase credentials:
    ```bash
+   cp .env.example .env
+   ```
+   ```env
    VITE_SUPABASE_URL=your-supabase-url
    VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
    ```
+   The app expects a read-only Supabase backend exposing the PostgREST RPCs `get_member_profile` (with a `users` table fallback on `PGRST202`), `get_vouched_members`, `get_voucher_members`, `get_member_reviews`, and `get_vouch_path`, seeded with the demo viewer ID configured in `src/lib/config.ts`.
 4. Start the development server:
    ```bash
    npm run dev

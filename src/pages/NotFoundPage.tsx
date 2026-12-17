@@ -16,7 +16,7 @@ export function NotFoundPage() {
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#641e2e] px-6 text-sm font-semibold text-white transition-colors hover:bg-wine"
+          className="mt-6 inline-flex min-h-12 items-center rounded-full bg-wine-dark px-6 text-sm font-semibold text-white transition-colors hover:bg-wine"
         >
           Back to Community
         </Link>

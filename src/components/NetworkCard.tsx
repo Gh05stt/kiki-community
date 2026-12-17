@@ -1,35 +1,22 @@
 import { Plus } from 'lucide-react'
-import type { Member } from '../lib/community'
-import { DEMO_USER_ID } from '../lib/config'
+import { Link } from 'react-router'
+import { memberPath, type Member } from '../lib/community'
 import { Avatar } from './Avatar'
 
 interface MemberCardProps {
   member: Member
-  onOpen: (id: string) => void
-  compact?: boolean
   subtitle?: string
 }
 
-export function NetworkCard({ member, onOpen, compact = false, subtitle }: MemberCardProps) {
-  const isViewer = member.id === DEMO_USER_ID
-  const content = (
-    <>
-      <span
-        className={
-          compact
-            ? 'shrink-0'
-            : 'relative block aspect-square overflow-hidden rounded-2xl sm:rounded-3xl'
-        }
-      >
+export function NetworkCard({ member, subtitle }: MemberCardProps) {
+  return (
+    <Link to={memberPath(member.id)} className="group block min-w-0 text-left">
+      <span className="relative block aspect-square overflow-hidden rounded-2xl sm:rounded-3xl">
         <Avatar
           member={member}
-          className={
-            compact
-              ? 'size-12 rounded-full text-base'
-              : 'size-full text-5xl motion-safe:transition-transform motion-safe:group-hover:scale-105 sm:text-7xl'
-          }
+          className="size-full text-5xl motion-safe:transition-transform motion-safe:group-hover:scale-105 sm:text-7xl"
         />
-        {!compact && member.flag && (
+        {member.flag && (
           <span
             aria-hidden
             className="absolute right-2.5 bottom-2.5 grid h-[31px] w-[35px] place-items-center rounded-lg bg-white"
@@ -39,48 +26,13 @@ export function NetworkCard({ member, onOpen, compact = false, subtitle }: Membe
         )}
       </span>
       <span className="block">
-        <span
-          className={
-            compact
-              ? 'block font-semibold'
-              : 'mt-2.5 block text-lg leading-6 font-bold tracking-tight sm:text-[21px]'
-          }
-        >
+        <span className="mt-2.5 block text-lg leading-6 font-bold tracking-tight sm:text-[21px]">
           {member.name}
-          {isViewer && ' (You)'}
         </span>
         {member.location && <span className="block text-sm text-muted">{member.location}</span>}
-        {subtitle && <span className="mt-0.5 block text-xs text-muted/70">{subtitle}</span>}
+        {subtitle && <span className="mt-0.5 block text-xs text-muted">{subtitle}</span>}
       </span>
-    </>
-  )
-
-  if (isViewer) {
-    return (
-      <div
-        className={
-          compact
-            ? 'flex w-full items-center gap-3 rounded-2xl p-2 text-left'
-            : 'min-w-0 text-left'
-        }
-      >
-        {content}
-      </div>
-    )
-  }
-
-  return (
-    <button
-      type="button"
-      className={
-        compact
-          ? 'flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-wine/5'
-          : 'group min-w-0 text-left'
-      }
-      onClick={() => onOpen(member.id)}
-    >
-      {content}
-    </button>
+    </Link>
   )
 }
 

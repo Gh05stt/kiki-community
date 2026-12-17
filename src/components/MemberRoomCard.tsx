@@ -7,15 +7,14 @@ interface Props {
 
 export function MemberRoomCard({ member, isOwnProfile = false }: Props) {
   if (!member.roomPricePerNight || !member.roomImageUrl) return null
-  const city = member.city ?? 'London'
-  const area = member.neighborhood ? `${member.neighborhood}, ${city}` : city
+  const area = [member.neighborhood, member.city].filter(Boolean).join(', ')
 
   return (
     <aside className="rounded-3xl border border-black/6 bg-white p-5 shadow-[0_8px_32px_rgba(13,33,29,0.08)] lg:sticky lg:top-8">
       <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-stone-100">
         <img
           src={member.roomImageUrl}
-          alt={`${isOwnProfile ? 'Your' : `${member.firstName}’s`} room in ${area}`}
+          alt={`${isOwnProfile ? 'Your' : `${member.firstName}’s`} room${area ? ` in ${area}` : ''}`}
           onError={(e) => {
             e.currentTarget.hidden = true
           }}
@@ -28,7 +27,7 @@ export function MemberRoomCard({ member, isOwnProfile = false }: Props) {
             {isOwnProfile ? 'Your room' : `${member.firstName}’s room`}{' '}
             {member.flag && <span aria-hidden>{member.flag}</span>}
           </h2>
-          <p className="text-xs font-medium text-muted">{area}</p>
+          {area && <p className="text-xs font-medium text-muted">{area}</p>}
         </div>
         <div className="text-right leading-tight">
           <p className="text-base font-extrabold text-ink">£{member.roomPricePerNight}</p>
@@ -39,7 +38,7 @@ export function MemberRoomCard({ member, isOwnProfile = false }: Props) {
         type="button"
         disabled
         title="Available in the Kiki app"
-        className="mt-5 h-12 w-full rounded-full bg-[#5c2031] text-sm font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-5 h-12 w-full rounded-full bg-wine-deep text-sm font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isOwnProfile ? 'Manage listing' : 'Request to book'}
       </button>

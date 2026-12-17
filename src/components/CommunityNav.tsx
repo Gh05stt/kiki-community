@@ -60,9 +60,10 @@ export function CommunityNav({ viewer }: { viewer?: Member | null }) {
         }
 
         return (
-          <span key={label} aria-disabled="true" title="Coming soon" className={disabledClass}>
+          <button key={label} type="button" disabled title="Coming soon" className={disabledClass}>
             {content}
-          </span>
+            <span className="sr-only"> (Coming soon)</span>
+          </button>
         )
       })}
     </nav>

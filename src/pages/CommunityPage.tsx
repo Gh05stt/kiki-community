@@ -3,7 +3,8 @@ import { ClubCard } from '../components/ClubCard'
 import { InfoDialog } from '../components/CommunityDialog'
 import { CommunityNav } from '../components/CommunityNav'
 import { KikiLoader } from '../components/KikiLoader'
-import { MyNetworkSection, RequestError } from '../components/NetworkSection'
+import { MyNetworkSection } from '../components/NetworkSection'
+import { RequestError } from '../components/RequestError'
 import { DEMO_CLUB } from '../lib/config'
 import { useCommunityPage } from '../lib/useCommunityPage'
 import { usePageIntro } from '../lib/usePageIntro'
@@ -12,7 +13,6 @@ export function CommunityPage() {
   const {
     viewer,
     network,
-    open,
     panel,
     setPanel,
     codeCopyStatus,
@@ -55,7 +55,6 @@ export function CommunityPage() {
           )}
           <MyNetworkSection
             network={network}
-            onOpen={open}
             onInvite={() => setPanel('Invite a friend')}
           />
           <aside className="mt-[52px] flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-ink p-[18px] pl-6 text-white">

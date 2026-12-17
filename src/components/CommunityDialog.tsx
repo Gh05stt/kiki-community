@@ -1,5 +1,5 @@
 import { Check, Copy, X } from 'lucide-react'
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { DEMO_CLUB } from '../lib/config'
 import type { CopyStatus, InfoPanel } from '../lib/useCommunityPage'
 import { InviteHelp } from './InviteHelp'
@@ -21,21 +21,25 @@ export function InfoDialog({
   codeCopyStatus,
   linkCopyStatus,
 }: InfoDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const copiedPanel = panel === 'Invite code copied'
   const help = panel === 'How it works'
   const title = help ? 'How do invite codes work?' : panel
   const linkCopied = linkCopyStatus === 'copied'
 
+  useEffect(() => {
+    const node = dialogRef.current
+    if (!node) return
+    if (!node.open) node.showModal()
+    return () => {
+      if (node.open) node.close()
+    }
+  }, [])
+
   return (
     <dialog
-      ref={(node) => {
-        if (!node) return
-        if (!node.open) node.showModal()
-        return () => {
-          if (node.open) node.close()
-        }
-      }}
+      ref={dialogRef}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -66,7 +70,7 @@ export function InfoDialog({
         {copiedPanel && (
           <div className="space-y-3 pt-4 text-center">
             {codeCopyStatus === 'copied' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#f4e4e8] px-3 py-1 text-xs font-semibold text-wine">
+              <span className="inline-flex items-center gap-1 rounded-full bg-wine-soft px-3 py-1 text-xs font-semibold text-wine">
                 <Check size={14} />
                 Invite code copied
               </span>
@@ -95,7 +99,7 @@ export function InfoDialog({
         {(help || copiedPanel) && (
           <button
             type="button"
-            className="mt-5 h-14 w-full rounded-full bg-[#641e2e] font-semibold text-white hover:bg-wine"
+            className="mt-5 h-14 w-full rounded-full bg-wine-dark font-semibold text-white hover:bg-wine"
             onClick={onClose}
           >
             Got it
@@ -120,7 +124,7 @@ export function InfoDialog({
                 aria-live="polite"
                 data-copied={linkCopied || undefined}
                 className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-semibold text-white transition-all duration-200 active:scale-95 sm:px-5 ${
-                  linkCopied ? 'scale-[1.03] bg-wine' : 'bg-[#641e2e] hover:bg-wine'
+                  linkCopied ? 'scale-[1.03] bg-wine' : 'bg-wine-dark hover:bg-wine'
                 }`}
                 onClick={onCopyLink}
               >

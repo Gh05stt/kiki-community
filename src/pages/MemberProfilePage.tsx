@@ -13,9 +13,9 @@ import { Avatar } from '../components/Avatar'
 import { CommunityNav } from '../components/CommunityNav'
 import { MemberReviewsSection } from '../components/MemberReviewsSection'
 import { MemberRoomCard } from '../components/MemberRoomCard'
-import { RequestError } from '../components/NetworkSection'
+import { RequestError } from '../components/RequestError'
 import { VouchChain } from '../components/VouchChain'
-import { formatMemberSince } from '../lib/community'
+import { formatMemberSince, memberPath } from '../lib/community'
 import { DEMO_USER_ID } from '../lib/config'
 import { useMemberProfilePage } from '../lib/useMemberProfilePage'
 
@@ -31,14 +31,14 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
     path,
     degreeLabel,
     directConnectionIds,
-    openMember,
     goBack,
   } = useMemberProfilePage(forcedMemberId)
 
   const member = isValidId ? profile.data : null
   const voucherMember = voucher.data
-  const since = member ? formatMemberSince(member.createdAt) : ''
-  const city = member?.city ?? 'London'
+  const since = member ? formatMemberSince(member.createdAt) : null
+  const area = member ? [member.neighborhood, member.city].filter(Boolean).join(', ') : ''
+  const hostsRoom = Boolean(member?.roomPricePerNight && member?.roomImageUrl)
 
   const infoItems = member
     ? [
@@ -90,7 +90,7 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
             <p className="text-muted">This member couldn’t be found.</p>
             <Link
               to="/"
-              className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#641e2e] px-5 text-sm font-semibold text-white transition-colors hover:bg-wine"
+              className="mt-4 inline-flex min-h-11 items-center rounded-full bg-wine-dark px-5 text-sm font-semibold text-white transition-colors hover:bg-wine"
             >
               Back to Community
             </Link>
@@ -114,18 +114,18 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
 
               <div className="min-w-0 flex-1 pt-1">
                 {degreeLabel && (
-                  <span className="inline-flex rounded-full bg-[#f4e4e8] px-3.5 py-1.5 text-xs font-semibold text-wine">
+                  <span className="inline-flex rounded-full bg-wine-soft px-3.5 py-1.5 text-xs font-semibold text-wine">
                     {degreeLabel}
                   </span>
                 )}
                 <h1 className="mt-3 text-4xl leading-tight font-extrabold tracking-[-0.04em] sm:text-[42px]">
                   {member.name}
                 </h1>
-                <p className="mt-1 text-sm font-semibold text-muted">
-                  {member.neighborhood && member.roomPricePerNight
-                    ? `Hosts a room in ${member.neighborhood}, ${city}`
-                    : `Lives in ${member.neighborhood ? `${member.neighborhood}, ` : ''}${city}`}
-                </p>
+                {area && (
+                  <p className="mt-1 text-sm font-semibold text-muted">
+                    {hostsRoom ? `Hosts a room in ${area}` : `Lives in ${area}`}
+                  </p>
+                )}
                 {member.bio && (
                   <p className="mt-4 max-w-[540px] text-[15px] leading-6 text-ink/90">
                     {member.bio}
@@ -135,29 +135,30 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
                 <div className="mt-5 flex flex-wrap gap-2.5">
                   {voucherMember &&
                     (voucherMember.id === DEMO_USER_ID ? (
-                      <span className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f4] px-3.5 py-2 text-sm font-medium text-ink">
+                      <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm font-medium text-ink">
                         <Avatar member={voucherMember} className="size-5 rounded-full text-[9px]" />
                         Vouched by <strong>You</strong>
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => openMember(voucherMember.id)}
-                        className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f4] px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-[#eaeaea]"
+                      <Link
+                        to={memberPath(voucherMember.id)}
+                        className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-[#eaeaea]"
                       >
                         <Avatar member={voucherMember} className="size-5 rounded-full text-[9px]" />
                         Vouched by <strong>{voucherMember.firstName}</strong>
-                      </button>
+                      </Link>
                     ))}
                   {voucherMember === null && (
-                    <span className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f4] px-3.5 py-2 text-sm font-medium text-ink">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm font-medium text-ink">
                       Founding Kiki member
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f4] px-3.5 py-2 text-sm font-medium text-ink">
-                    <Calendar size={15} className="text-muted" />
-                    Member since {since}
-                  </span>
+                  {since && (
+                    <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm font-medium text-ink">
+                      <Calendar size={15} className="text-muted" />
+                      Member since {since}
+                    </span>
+                  )}
                 </div>
               </div>
             </section>
@@ -172,7 +173,7 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
                       targetName={member.firstName}
                       targetId={member.id}
                       path={path}
-                      onOpen={openMember}
+                      isPending={vouchPath.isPending}
                     />
                   ))}
 
@@ -183,7 +184,7 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
                       {infoItems.map(({ id, icon: Icon, label }) => (
                         <span
                           key={id}
-                          className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f4] px-3.5 py-2 text-sm font-medium text-ink"
+                          className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm font-medium text-ink"
                         >
                           <Icon size={15} className="text-muted" />
                           {label}
@@ -202,7 +203,6 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
                     isPending={reviews.isPending}
                     reviews={reviews.data ?? []}
                     directConnectionIds={directConnectionIds}
-                    onOpen={openMember}
                   />
                 )}
               </div>

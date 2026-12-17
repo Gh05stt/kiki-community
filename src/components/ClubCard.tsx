@@ -13,12 +13,12 @@ export function ClubCard({ viewer, onHelp, onCopy }: Props) {
   const since = formatMemberSince(viewer.createdAt)
 
   return (
-    <section className="relative w-full rounded-[28px] bg-linear-to-br from-[#5c2031] to-[#7c2636] p-5 text-white shadow-[0_13px_34px_#5013283b] sm:p-[29px]">
+    <section className="relative w-full rounded-[28px] bg-linear-to-br from-wine-deep to-[#7c2636] p-5 text-white shadow-[0_13px_34px_#5013283b] sm:p-[29px]">
       <div className="flex items-center gap-4">
         <Avatar member={viewer} className="size-[52px] rounded-full ring-2 ring-white/35" />
         <div>
           <h2 className="text-[21px] leading-6 font-extrabold tracking-tight">Kiki Club</h2>
-          <p className="text-sm font-semibold text-white/85">Member since {since}</p>
+          {since && <p className="text-sm font-semibold text-white/85">Member since {since}</p>}
         </div>
       </div>
       <button

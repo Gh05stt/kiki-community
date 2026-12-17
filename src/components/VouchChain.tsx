@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
-import type { VouchPathNode } from '../lib/community'
+import { Link } from 'react-router'
+import { memberPath, type VouchPathNode } from '../lib/community'
 import { DEMO_USER_ID } from '../lib/config'
 import { Avatar } from './Avatar'
 
@@ -7,17 +8,33 @@ interface Props {
   targetName: string
   targetId: string
   path: VouchPathNode[]
-  onOpen: (id: string) => void
+  isPending?: boolean
 }
 
 function edgeLabel(prev: VouchPathNode, current: VouchPathNode) {
   if (current.edgeDirection === 'vouched_for_prev') {
     return prev.id === DEMO_USER_ID ? 'vouched for you' : `vouched for ${prev.firstName}`
   }
-  return `vouched for ${current.firstName}`
+  if (current.edgeDirection === 'prev_vouched_for') {
+    return `vouched for ${current.firstName}`
+  }
+  return 'connected to'
 }
 
-export function VouchChain({ targetName, targetId, path, onOpen }: Props) {
+export function VouchChain({ targetName, targetId, path, isPending = false }: Props) {
+  if (isPending) {
+    return (
+      <section role="status" aria-label="Loading connection path">
+        <div className="h-6 w-48 rounded-lg bg-stone-100 motion-safe:animate-pulse" />
+        <div className="mt-5 flex items-center gap-4">
+          <div className="size-14 rounded-full bg-stone-100 motion-safe:animate-pulse" />
+          <div className="h-px flex-1 bg-stone-100" />
+          <div className="size-14 rounded-full bg-stone-100 motion-safe:animate-pulse" />
+        </div>
+      </section>
+    )
+  }
+
   if (path.length < 2) return null
   const bridge = path.length >= 3 ? path[1] : null
 
@@ -58,13 +75,12 @@ export function VouchChain({ targetName, targetId, path, onOpen }: Props) {
                 </div>
               )}
               {clickable ? (
-                <button
-                  type="button"
-                  onClick={() => onOpen(node.id)}
+                <Link
+                  to={memberPath(node.id)}
                   className="shrink-0 rounded-2xl p-1 transition-transform hover:scale-105"
                 >
                   {nodeBody}
-                </button>
+                </Link>
               ) : (
                 <div className="shrink-0 p-1">{nodeBody}</div>
               )}

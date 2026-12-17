@@ -1,4 +1,5 @@
-import type { MemberReview } from '../lib/community'
+import { Link } from 'react-router'
+import { memberPath, type MemberReview } from '../lib/community'
 import { DEMO_USER_ID } from '../lib/config'
 import { Avatar } from './Avatar'
 
@@ -8,7 +9,6 @@ interface Props {
   isPending?: boolean
   reviews: MemberReview[]
   directConnectionIds: Set<string>
-  onOpen: (id: string) => void
 }
 
 export function MemberReviewsSection({
@@ -17,7 +17,6 @@ export function MemberReviewsSection({
   isPending = false,
   reviews,
   directConnectionIds,
-  onOpen,
 }: Props) {
   return (
     <section>
@@ -53,7 +52,7 @@ export function MemberReviewsSection({
                       {isViewer ? 'You' : review.authorFirstName}
                     </span>
                     {isDirectFriend && (
-                      <span className="rounded-full bg-[#f4f4f4] px-2 py-0.5 text-[11px] font-semibold text-muted">
+                      <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted">
                         You know
                       </span>
                     )}
@@ -71,13 +70,12 @@ export function MemberReviewsSection({
                 {isViewer ? (
                   header
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => onOpen(review.authorId)}
-                    className="w-full text-left transition-opacity hover:opacity-80"
+                  <Link
+                    to={memberPath(review.authorId)}
+                    className="block w-full text-left transition-opacity hover:opacity-80"
                   >
                     {header}
-                  </button>
+                  </Link>
                 )}
                 <p className="mt-3.5 text-sm leading-6 text-ink/90">{review.body}</p>
               </article>

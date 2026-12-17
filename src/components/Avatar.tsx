@@ -1,7 +1,7 @@
 import type { Member } from '../lib/community'
 
 const colors = [
-  'bg-[#f4e4e8] text-wine',
+  'bg-wine-soft text-wine',
   'bg-[#dbece8] text-ink',
   'bg-[#f4e9da] text-[#704329]',
   'bg-[#e4e9f4] text-[#33476d]',

@@ -4,5 +4,9 @@
   --font-sans: 'Inter Variable', sans-serif;
   --color-ink: #0d211d;
   --color-wine: #812032;
+  --color-wine-dark: #641e2e;
+  --color-wine-deep: #5c2031;
+  --color-wine-soft: #f4e4e8;
+  --color-surface: #f4f4f4;
   --color-muted: #707879;
 }

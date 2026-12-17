@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   getMemberProfile,
@@ -12,10 +12,12 @@ import {
   resetProfileRpcAvailability,
 } from '../src/lib/community'
 import { DEMO_USER_ID } from '../src/lib/config'
+import { queryClient as prodQueryClient } from '../src/lib/useNetwork'
 import { CommunityPage } from '../src/pages/CommunityPage'
 import { MemberProfilePage } from '../src/pages/MemberProfilePage'
 import { NotFoundPage } from '../src/pages/NotFoundPage'
 import { ProfilePage } from '../src/pages/ProfilePage'
+import { RouteErrorPage } from '../src/pages/RouteErrorPage'
 
 const id = (n: number) => '00000000-0000-0000-0000-' + String(n).padStart(12, '0')
 const date = '2026-12-15T09:45:27.248049+00:00'
@@ -53,6 +55,8 @@ const response = (data: unknown, status = 200) =>
 
 const request = vi.fn<typeof fetch>()
 const writeText = vi.fn<(text: string) => Promise<void>>()
+const showModalSpy = vi.fn()
+const closeDialogSpy = vi.fn()
 const client = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, retry: false } },
 })
@@ -72,6 +76,8 @@ async function dismissIntro() {
 }
 
 beforeEach(() => {
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co')
+  vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-publishable-key')
   vi.stubGlobal('fetch', request)
   sessionStorage.setItem('kiki.community.loaded', '1')
   Object.defineProperty(window, 'matchMedia', {
@@ -85,9 +91,11 @@ beforeEach(() => {
     value: { writeText },
   })
   HTMLDialogElement.prototype.showModal = function () {
+    showModalSpy()
     this.open = true
   }
   HTMLDialogElement.prototype.close = function () {
+    closeDialogSpy()
     this.open = false
   }
 })
@@ -97,8 +105,11 @@ afterEach(() => {
   client.clear()
   resetProfileRpcAvailability()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   request.mockReset()
   writeText.mockReset()
+  showModalSpy.mockReset()
+  closeDialogSpy.mockReset()
 })
 
 it('rejects self-vouch and multiple incoming vouchers and invalid member IDs', async () => {
@@ -522,4 +533,165 @@ it('navigates to Rodger profile page from the bottom nav', async () => {
   expect(screen.queryByText(/How you know/i)).toBeNull()
   fireEvent.click(screen.getByRole('link', { name: 'Community' }))
   expect(await screen.findByText('AB123')).toBeTruthy()
+})
+
+it('does not close and reopen InfoDialog when copying the invite link, and closes on cancel/backdrop', async () => {
+  request.mockImplementation(async (url) => {
+    switch (String(url).split('/').pop()) {
+      case 'get_member_profile':
+        return response([row(1, 'Rodger')])
+      case 'get_voucher_members':
+        return response([])
+      case 'get_vouched_members':
+        return response([])
+      default:
+        throw new Error('Unexpected request')
+    }
+  })
+
+  mount(<CommunityPage />)
+  await screen.findByText('AB123')
+  await dismissIntro()
+
+  fireEvent.click(screen.getByText('Invite a friend'))
+  const dialog = screen.getByRole('dialog')
+  expect(showModalSpy).toHaveBeenCalledTimes(1)
+  expect(closeDialogSpy).toHaveBeenCalledTimes(0)
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Copy' }))
+  expect(await within(dialog).findByRole('button', { name: 'Copied' })).toBeTruthy()
+  expect(showModalSpy).toHaveBeenCalledTimes(1)
+  expect(closeDialogSpy).toHaveBeenCalledTimes(0)
+
+  // Backdrop click closes dialog
+  fireEvent.click(dialog)
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  // Escape (cancel event) closes dialog
+  fireEvent.click(screen.getByText('How does this work?'))
+  fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('does not flash extended network empty state while direct connections are loading and retries only failed queries', async () => {
+  const vouchedDeferred = Promise.withResolvers<Response>()
+  let charlotteCalls = 0
+  let sophieCalls = 0
+
+  request.mockImplementation(async (url, init) => {
+    const fn = String(url).split('/').pop()
+    const body = JSON.parse(String(init?.body))
+    if (fn === 'get_member_profile') return response([row(1, 'Rodger')])
+    if (fn === 'get_voucher_members') return response([row(2, 'Charlotte')])
+    if (fn === 'get_vouched_members' && body.p_member_id === DEMO_USER_ID) {
+      return vouchedDeferred.promise
+    }
+    if (fn === 'get_vouched_members' && body.p_member_id === id(2)) {
+      charlotteCalls += 1
+      return response([row(4, 'Oliver')])
+    }
+    if (fn === 'get_vouched_members' && body.p_member_id === id(3)) {
+      sophieCalls += 1
+      if (sophieCalls === 1) return response({ message: 'boom' }, 500)
+      return response([row(5, 'Mia')])
+    }
+    throw new Error('Unexpected request: ' + fn)
+  })
+
+  mount(<CommunityPage />)
+  await waitFor(() => expect(request).toHaveBeenCalled())
+  expect(screen.queryByText('No one in your extended network yet.')).toBeNull()
+
+  vouchedDeferred.resolve(response([row(3, 'Sophie')]))
+  await screen.findByText('Oliver Test')
+  await dismissIntro()
+  await screen.findByRole('alert')
+  expect(charlotteCalls).toBe(1)
+  expect(sophieCalls).toBe(1)
+
+  fireEvent.click(screen.getByText('Retry'))
+  await screen.findByText('Mia Test')
+  expect(charlotteCalls).toBe(1)
+  expect(sophieCalls).toBe(2)
+})
+
+it('renders RouteErrorPage for runtime errors instead of 404 and navigates to / on deep-link Back', async () => {
+  const Boom = () => {
+    throw new Error('Chunk load failed')
+  }
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const badRouter = createMemoryRouter(
+    [{ path: '/', ErrorBoundary: RouteErrorPage, Component: Boom }],
+    { initialEntries: ['/'] },
+  )
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={badRouter} />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('Something went wrong')).toBeTruthy()
+  expect(screen.queryByText('Page not found')).toBeNull()
+  errorSpy.mockRestore()
+
+  cleanup()
+  request.mockImplementation(async (url, init) => {
+    const fn = String(url).split('/').pop()
+    const body = JSON.parse(String(init?.body))
+    if (fn === 'get_member_profile') {
+      const n = Number(body.p_member_id.slice(-2))
+      return response([{ ...row(n, n === 1 ? 'Rodger' : 'Alex', null), neighborhood: null }])
+    }
+    return response([])
+  })
+
+  mount(
+    <Routes>
+      <Route path="/" element={<div>Community Home</div>} />
+      <Route path="/members/:memberId" element={<MemberProfilePage />} />
+    </Routes>,
+    [`/members/${id(3)}`],
+  )
+  expect(await screen.findByText('Alex Test')).toBeTruthy()
+  expect(screen.queryByText(/Lives in|Hosts a room/)).toBeNull()
+  fireEvent.click(screen.getByLabelText('Back'))
+  expect(await screen.findByText('Community Home')).toBeTruthy()
+})
+
+it('enforces production queryClient retry policy (retries transient errors once, never NetworkIntegrityError)', () => {
+  const retry = prodQueryClient.getDefaultOptions().queries?.retry
+  expect(typeof retry).toBe('function')
+  if (typeof retry === 'function') {
+    expect(retry(0, new Error('network'))).toBe(true)
+    expect(retry(1, new Error('network'))).toBe(false)
+    expect(retry(0, new NetworkIntegrityError())).toBe(false)
+  }
+})
+
+it('ignores stale clipboard resolutions when a different dialog is opened before writeText settles', async () => {
+  const pendingCopy = Promise.withResolvers<void>()
+  writeText.mockReturnValueOnce(pendingCopy.promise)
+  request.mockImplementation(async (url) => {
+    switch (String(url).split('/').pop()) {
+      case 'get_member_profile':
+        return response([row(1, 'Rodger')])
+      case 'get_voucher_members':
+        return response([])
+      case 'get_vouched_members':
+        return response([])
+      default:
+        throw new Error('Unexpected request')
+    }
+  })
+
+  mount(<CommunityPage />)
+  await screen.findByText('AB123')
+  await dismissIntro()
+
+  fireEvent.click(screen.getByText('Copy'))
+  fireEvent.click(screen.getByText('How does this work?'))
+  expect(within(screen.getByRole('dialog')).getByText('How do invite codes work?')).toBeTruthy()
+
+  pendingCopy.resolve(undefined)
+  await Promise.resolve()
+  expect(within(screen.getByRole('dialog')).getByText('How do invite codes work?')).toBeTruthy()
 })

@@ -11,9 +11,12 @@ import {
 } from './useNetwork'
 
 function ordinal(n: number) {
-  if (n === 1) return '1st'
-  if (n === 2) return '2nd'
-  if (n === 3) return '3rd'
+  const mod100 = n % 100
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`
+  const mod10 = n % 10
+  if (mod10 === 1) return `${n}st`
+  if (mod10 === 2) return `${n}nd`
+  if (mod10 === 3) return `${n}rd`
   return `${n}th`
 }
 
@@ -47,21 +50,15 @@ export function useMemberProfilePage(forcedMemberId?: string) {
 
   let degreeLabel: string | null = isOwnProfile ? 'Your profile' : null
   if (!isOwnProfile && steps === 1 && path[1]) {
-    degreeLabel =
-      path[1].edgeDirection === 'vouched_for_prev'
-        ? '1st degree · Vouched for you'
-        : '1st degree · You vouched for'
+    if (path[1].edgeDirection === 'vouched_for_prev') {
+      degreeLabel = '1st degree · Vouched for you'
+    } else if (path[1].edgeDirection === 'prev_vouched_for') {
+      degreeLabel = '1st degree · You vouched for'
+    } else {
+      degreeLabel = '1st degree'
+    }
   } else if (!isOwnProfile && steps >= 2 && bridge) {
     degreeLabel = `${ordinal(steps)} degree, through ${bridge.firstName}`
-  }
-
-  function openMember(id: string) {
-    if (id === memberId) return
-    if (id === DEMO_USER_ID) {
-      void navigate('/profile')
-      return
-    }
-    void navigate(`/members/${encodeURIComponent(id)}`)
   }
 
   function goBack() {
@@ -80,7 +77,6 @@ export function useMemberProfilePage(forcedMemberId?: string) {
     path,
     degreeLabel,
     directConnectionIds,
-    openMember,
     goBack,
   }
 }

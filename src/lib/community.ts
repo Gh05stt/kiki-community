@@ -1,3 +1,4 @@
+import { DEMO_USER_ID } from './config'
 import type { MemberRow, ProfileDetails } from './database'
 import { supabase } from './supabase'
 
@@ -7,6 +8,10 @@ type DateCursor = { date: string; id: string }
 
 export function isValidUuid(id: string) {
   return UUID_RE.test(id)
+}
+
+export function memberPath(id: string, viewerId = DEMO_USER_ID) {
+  return id === viewerId ? '/profile' : `/members/${encodeURIComponent(id)}`
 }
 
 function validateId(id: string) {
@@ -21,7 +26,7 @@ export class NetworkIntegrityError extends Error {
 }
 
 function rows<T>({ data, error }: { data: T[] | null; error: unknown }) {
-  if (error || !data) throw new Error('Community request failed')
+  if (error || !data) throw new Error('Community request failed', { cause: error })
   return data
 }
 
@@ -43,8 +48,10 @@ function formatInitials(firstName: string, lastName: string) {
   return ((firstName[0] ?? '') + (lastName[0] ?? '')).toUpperCase()
 }
 
-export function formatMemberSince(isoDate: string) {
-  return new Date(isoDate).toLocaleDateString('en-GB', {
+export function formatMemberSince(isoDate: string): string | null {
+  const parsed = new Date(isoDate)
+  if (Number.isNaN(parsed.getTime())) return null
+  return parsed.toLocaleDateString('en-GB', {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
@@ -117,7 +124,7 @@ export async function getMemberProfile(id: string): Promise<MemberProfile | null
     )
     .eq('id', id)
     .maybeSingle()
-  if (error) throw new Error('Profile request failed')
+  if (error) throw new Error('Profile request failed', { cause: error })
   return data ? profile({ ...data, user_id: data.id }) : null
 }
 
@@ -190,17 +197,19 @@ export async function getVouchPath(viewerId: string, targetId: string): Promise<
       p_target_id: validateId(targetId),
     }),
   )
-  return records.map((row) => {
-    const { flag } = toFlag(row.country_code)
-    return {
-      stepIndex: row.step_index,
-      id: row.user_id,
-      firstName: row.first_name,
-      name: formatName(row.first_name, row.last_name),
-      initials: formatInitials(row.first_name, row.last_name),
-      avatar: row.avatar_url,
-      flag,
-      edgeDirection: row.edge_direction,
-    }
-  })
+  return records
+    .map((row) => {
+      const { flag } = toFlag(row.country_code)
+      return {
+        stepIndex: row.step_index,
+        id: row.user_id,
+        firstName: row.first_name,
+        name: formatName(row.first_name, row.last_name),
+        initials: formatInitials(row.first_name, row.last_name),
+        avatar: row.avatar_url,
+        flag,
+        edgeDirection: row.edge_direction,
+      }
+    })
+    .sort((a, b) => a.stepIndex - b.stepIndex)
 }

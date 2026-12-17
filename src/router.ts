@@ -1,10 +1,11 @@
 import { createBrowserRouter } from 'react-router'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { RouteErrorPage } from './pages/RouteErrorPage'
 
 export const router = createBrowserRouter([
   {
     path: '/',
-    ErrorBoundary: NotFoundPage,
+    ErrorBoundary: RouteErrorPage,
     children: [
       {
         index: true,
