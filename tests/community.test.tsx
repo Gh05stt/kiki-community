@@ -8,6 +8,7 @@ import {
   getMemberProfile,
   getVouchedMembers,
   getVoucherMember,
+  getVouchPath,
   NetworkIntegrityError,
   resetProfileRpcAvailability,
 } from '../src/lib/community'
@@ -112,31 +113,41 @@ afterEach(() => {
   closeDialogSpy.mockReset()
 })
 
-it('rejects self-vouch and multiple incoming vouchers and invalid member IDs', async () => {
+it('rejects self-vouch and multiple incoming vouchers and invalid member IDs, while accepting valid records', async () => {
   request
     .mockResolvedValueOnce(response([row(1)]))
     .mockResolvedValueOnce(response(records.slice(0, 2)))
+    .mockResolvedValueOnce(response([row(2, 'Charlotte')]))
+    .mockResolvedValueOnce(response([row(3, 'Sophie')]))
   for (const query of [getVouchedMembers, getVoucherMember]) {
     await expect(query(DEMO_USER_ID)).rejects.toBeInstanceOf(NetworkIntegrityError)
   }
   await expect(getMemberProfile('bad')).rejects.toThrow('Invalid member ID')
-  expect(request).toHaveBeenCalledTimes(2)
+
+  const outgoing = await getVouchedMembers(DEMO_USER_ID)
+  expect(outgoing.items.map((m) => m.firstName)).toEqual(['Charlotte'])
+  const incoming = await getVoucherMember(DEMO_USER_ID)
+  expect(incoming?.firstName).toBe('Sophie')
+  expect(request).toHaveBeenCalledTimes(4)
 })
 
-it('falls back to users table when get_member_profile returns PGRST202 and handles missing profile', async () => {
+it('falls back to users table only on PGRST202 (not other errors) and handles missing profile', async () => {
   const fallbackRow = { ...row(4, 'Maya', 'Paris'), id: id(4) }
   request
+    .mockResolvedValueOnce(response({ code: '50000', message: 'Internal error' }, 500))
     .mockResolvedValueOnce(response({ code: 'PGRST202', message: 'Not found' }, 404))
     .mockResolvedValueOnce(response(fallbackRow))
     .mockResolvedValueOnce(response(null))
+
+  await expect(getMemberProfile(id(4))).rejects.toThrow('Community request failed')
+  expect(request).toHaveBeenCalledTimes(1)
 
   const profile = await getMemberProfile(id(4))
   expect(profile?.name).toBe('Maya Test')
   expect(profile?.city).toBe('Paris')
 
-  // Subsequent lookup skips the missing RPC directly.
   expect(await getMemberProfile(id(5))).toBeNull()
-  expect(request).toHaveBeenCalledTimes(3)
+  expect(request).toHaveBeenCalledTimes(4)
 })
 
 it('retains rows on page failure, retries the precise cursor, and deduplicates overlapping rows in MyNetworkSection', async () => {
@@ -452,7 +463,6 @@ it('opens dialogs and handles both clipboard success and clipboard failure hones
   fireEvent.click(within(inviteDialog).getByRole('button', { name: 'Copy' }))
   expect(await within(inviteDialog).findByRole('button', { name: 'Copied' })).toBeTruthy()
 
-  // Simulate clipboard rejection
   writeText.mockRejectedValueOnce(new Error('denied'))
   fireEvent.click(within(inviteDialog).getByRole('button', { name: 'Copied' }))
   expect(
@@ -487,7 +497,6 @@ it('keeps the Kiki loader visible until all page data finishes loading', async (
   await dismissIntro()
   expect(screen.queryByRole('status', { name: 'Loading Kiki' })).toBeNull()
 
-  // Remounting with warm cache skips the loader.
   cleanup()
   mount(<CommunityPage />)
   expect(screen.queryByRole('status', { name: 'Loading Kiki' })).toBeNull()
@@ -563,17 +572,18 @@ it('does not close and reopen InfoDialog when copying the invite link, and close
   expect(showModalSpy).toHaveBeenCalledTimes(1)
   expect(closeDialogSpy).toHaveBeenCalledTimes(0)
 
-  // Backdrop click closes dialog
+  fireEvent.click(within(dialog).getByLabelText('Invite link'))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+
   fireEvent.click(dialog)
   expect(screen.queryByRole('dialog')).toBeNull()
 
-  // Escape (cancel event) closes dialog
   fireEvent.click(screen.getByText('How does this work?'))
   fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-it('does not flash extended network empty state while direct connections are loading and retries only failed queries', async () => {
+it('hides extended network empty state while loading, shows it when truly empty, and retries only failed queries', async () => {
   const vouchedDeferred = Promise.withResolvers<Response>()
   let charlotteCalls = 0
   let sophieCalls = 0
@@ -613,9 +623,24 @@ it('does not flash extended network empty state while direct connections are loa
   await screen.findByText('Mia Test')
   expect(charlotteCalls).toBe(1)
   expect(sophieCalls).toBe(2)
+
+  cleanup()
+  client.clear()
+  request.mockImplementation(async (url) => {
+    const fn = String(url).split('/').pop()
+    if (fn === 'get_member_profile') return response([row(1, 'Rodger')])
+    if (fn === 'get_voucher_members') return response([row(2, 'Charlotte')])
+    if (fn === 'get_vouched_members') return response([])
+    throw new Error('Unexpected request: ' + fn)
+  })
+
+  mount(<CommunityPage />)
+  await screen.findByText('Charlotte Test')
+  await dismissIntro()
+  expect(screen.getByText('No one in your extended network yet.')).toBeTruthy()
 })
 
-it('renders RouteErrorPage for runtime errors instead of 404 and navigates to / on deep-link Back', async () => {
+it('renders RouteErrorPage for runtime errors vs 404 responses, handles location/room copy symmetrically, and falls back to / on deep-link Back', async () => {
   const Boom = () => {
     throw new Error('Chunk load failed')
   }
@@ -631,15 +656,46 @@ it('renders RouteErrorPage for runtime errors instead of 404 and navigates to / 
   )
   expect(await screen.findByText('Something went wrong')).toBeTruthy()
   expect(screen.queryByText('Page not found')).toBeNull()
+
+  cleanup()
+  request.mockImplementation(async () => response([row(1, 'Rodger')]))
+  const notFoundRouter = createMemoryRouter(
+    [
+      {
+        path: '/',
+        ErrorBoundary: RouteErrorPage,
+        loader: () => {
+          throw new Response('Not Found', { status: 404 })
+        },
+        HydrateFallback: () => null,
+        Component: () => null,
+      },
+    ],
+    { initialEntries: ['/'] },
+  )
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={notFoundRouter} />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('Page not found')).toBeTruthy()
+  expect(screen.queryByText('Something went wrong')).toBeNull()
   errorSpy.mockRestore()
 
   cleanup()
+  client.clear()
   request.mockImplementation(async (url, init) => {
     const fn = String(url).split('/').pop()
     const body = JSON.parse(String(init?.body))
     if (fn === 'get_member_profile') {
       const n = Number(body.p_member_id.slice(-2))
-      return response([{ ...row(n, n === 1 ? 'Rodger' : 'Alex', null), neighborhood: null }])
+      if (n === 3) return response([{ ...row(3, 'Alex', null), neighborhood: null }])
+      if (n === 4) {
+        return response([
+          { ...row(4, 'Nina', 'Berlin'), neighborhood: 'Mitte', room_price_per_night: null, room_image_url: null },
+        ])
+      }
+      return response([row(1, 'Rodger')])
     }
     return response([])
   })
@@ -655,6 +711,17 @@ it('renders RouteErrorPage for runtime errors instead of 404 and navigates to / 
   expect(screen.queryByText(/Lives in|Hosts a room/)).toBeNull()
   fireEvent.click(screen.getByLabelText('Back'))
   expect(await screen.findByText('Community Home')).toBeTruthy()
+
+  cleanup()
+  client.clear()
+  mount(
+    <Routes>
+      <Route path="/members/:memberId" element={<MemberProfilePage />} />
+    </Routes>,
+    [`/members/${id(4)}`],
+  )
+  expect(await screen.findByText('Lives in Mitte, Berlin')).toBeTruthy()
+  expect(screen.queryByText('Request to book')).toBeNull()
 })
 
 it('enforces production queryClient retry policy (retries transient errors once, never NetworkIntegrityError)', () => {
@@ -667,9 +734,7 @@ it('enforces production queryClient retry policy (retries transient errors once,
   }
 })
 
-it('ignores stale clipboard resolutions when a different dialog is opened before writeText settles', async () => {
-  const pendingCopy = Promise.withResolvers<void>()
-  writeText.mockReturnValueOnce(pendingCopy.promise)
+it('opens copied dialog when clipboard settles uninterrupted, but ignores stale resolution if another dialog opens first', async () => {
   request.mockImplementation(async (url) => {
     switch (String(url).split('/').pop()) {
       case 'get_member_profile':
@@ -687,11 +752,62 @@ it('ignores stale clipboard resolutions when a different dialog is opened before
   await screen.findByText('AB123')
   await dismissIntro()
 
+  const normalCopy = Promise.withResolvers<void>()
+  writeText.mockReturnValueOnce(normalCopy.promise)
+  fireEvent.click(screen.getByText('Copy'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  normalCopy.resolve(undefined)
+  expect(await screen.findByText('Invite code copied')).toBeTruthy()
+  fireEvent.click(within(screen.getByRole('dialog')).getByText('Got it'))
+
+  const staleCopy = Promise.withResolvers<void>()
+  writeText.mockReturnValueOnce(staleCopy.promise)
   fireEvent.click(screen.getByText('Copy'))
   fireEvent.click(screen.getByText('How does this work?'))
   expect(within(screen.getByRole('dialog')).getByText('How do invite codes work?')).toBeTruthy()
 
-  pendingCopy.resolve(undefined)
+  staleCopy.resolve(undefined)
   await Promise.resolve()
   expect(within(screen.getByRole('dialog')).getByText('How do invite codes work?')).toBeTruthy()
+})
+
+it('sorts out-of-order vouch path rows by step_index and handles all edge directions', async () => {
+  request.mockResolvedValueOnce(
+    response([
+      {
+        step_index: 2,
+        user_id: id(3),
+        first_name: 'Oliver',
+        last_name: 'Test',
+        avatar_url: null,
+        country_code: 'GB',
+        edge_direction: 'prev_vouched_for',
+      },
+      {
+        step_index: 0,
+        user_id: id(1),
+        first_name: 'Rodger',
+        last_name: 'Test',
+        avatar_url: null,
+        country_code: 'GB',
+        edge_direction: null,
+      },
+      {
+        step_index: 1,
+        user_id: id(2),
+        first_name: 'Charlotte',
+        last_name: 'Test',
+        avatar_url: null,
+        country_code: 'GB',
+        edge_direction: 'vouched_for_prev',
+      },
+    ]),
+  )
+
+  const path = await getVouchPath(id(1), id(3))
+  expect(path.map((n) => [n.stepIndex, n.firstName])).toEqual([
+    [0, 'Rodger'],
+    [1, 'Charlotte'],
+    [2, 'Oliver'],
+  ])
 })
