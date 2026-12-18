@@ -24,7 +24,7 @@ export function RouteErrorPage() {
           Reload page
         </button>
         <Link
-          to="/"
+          to="/demo"
           className="inline-flex min-h-12 items-center rounded-full bg-surface px-6 text-sm font-semibold text-ink transition-colors hover:bg-black/10"
         >
           Back to Community

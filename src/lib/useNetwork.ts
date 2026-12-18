@@ -11,13 +11,17 @@ import {
   type Member,
 } from './community'
 import { DEMO_USER_ID } from './config'
+import { SupabaseConfigError } from './supabase'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 60_000,
       gcTime: 300_000,
-      retry: (count, error) => count < 1 && !(error instanceof NetworkIntegrityError),
+      retry: (count, error) =>
+        count < 1 &&
+        !(error instanceof NetworkIntegrityError) &&
+        !(error instanceof SupabaseConfigError),
     },
   },
 })
@@ -80,14 +84,18 @@ export interface ExtendedMember {
   vouchedBy: string[]
 }
 
-export function useExtendedNetwork(connections: Member[], isConnectionsPending = false) {
+export function useExtendedNetwork(
+  connections: Member[],
+  isConnectionsPending = false,
+  viewerId = DEMO_USER_ID,
+) {
   const combined = useQueries({
     queries: connections.map((connection) => ({
       queryKey: ['vouched-preview', connection.id],
       queryFn: () => getVouchedMembers(connection.id),
     })),
     combine: (results) => {
-      const directIds = new Set([DEMO_USER_ID, ...connections.map((c) => c.id)])
+      const directIds = new Set([viewerId, ...connections.map((c) => c.id)])
       const byId = new Map<string, ExtendedMember>()
 
       results.forEach((result, index) => {
@@ -133,9 +141,13 @@ export function useDirectConnections(userId = DEMO_USER_ID) {
   return { voucher, members, query, directConnections }
 }
 
-export function useMyNetwork() {
-  const { voucher, members, query, directConnections } = useDirectConnections(DEMO_USER_ID)
-  const extended = useExtendedNetwork(directConnections, voucher.isPending || query.isPending)
-  const isReady = !voucher.isPending && !query.isPending && !extended.isPending
+export function useMyNetwork(viewerId = DEMO_USER_ID) {
+  const { voucher, members, query, directConnections } = useDirectConnections(viewerId)
+  const extended = useExtendedNetwork(
+    directConnections,
+    voucher.isPending || query.isPending,
+    viewerId,
+  )
+  const isReady = !voucher.isPending && !query.isPending
   return { voucher, members, query, extended, isReady }
 }

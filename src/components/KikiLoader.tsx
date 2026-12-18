@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 
 interface Props {
   ready: boolean
@@ -19,6 +19,13 @@ const drawTimings: Record<string, KeyframeAnimationOptions> = {
 
 export function KikiLoader({ ready, onDone }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const idPrefix = useId()
+  const threadId = `${idPrefix}-thread`
+  const heartId = `${idPrefix}-heart`
+  const tailId = `${idPrefix}-tail`
+  const leftClipId = `${idPrefix}-left`
+  const rightClipId = `${idPrefix}-right`
+  const crossingClipId = `${idPrefix}-crossing`
 
   useEffect(() => {
     const svg = svgRef.current
@@ -58,56 +65,56 @@ export function KikiLoader({ ready, onDone }: Props) {
         strokeLinecap="round"
       >
         <defs>
-          <path id="thread" pathLength="1" d="M37 57 C52 61 78 61 78 44" />
+          <path id={threadId} pathLength="1" d="M37 57 C52 61 78 61 78 44" />
           <path
-            id="heart"
+            id={heartId}
             pathLength="1"
             d="M78 44 C78 24 47 24 47 46 C47 60 61 74 72 74 S97 60 97 46 C97 24 66 24 66 44"
           />
-          <path id="tail" pathLength="1" d="M66 44 C66 61 92 61 107 57" />
-          <clipPath id="left">
+          <path id={tailId} pathLength="1" d="M66 44 C66 61 92 61 107 57" />
+          <clipPath id={leftClipId}>
             <path d="M30 43 H57 L65 72 H30 Z" />
           </clipPath>
-          <clipPath id="right">
+          <clipPath id={rightClipId}>
             <path d="M83 43 H114 V72 H74 Z" />
           </clipPath>
-          <clipPath id="crossing">
+          <clipPath id={crossingClipId}>
             <path d="M56 43 H86 V67 H67 Z" />
           </clipPath>
         </defs>
-        <use href="#thread" data-part="thread" strokeDasharray="1 2" />
+        <use href={`#${threadId}`} data-part="thread" strokeDasharray="1 2" />
         <g>
           <use
-            href="#heart"
+            href={`#${heartId}`}
             data-part="loop"
-            clipPath="url(#left)"
+            clipPath={`url(#${leftClipId})`}
             className="stroke-wine"
             strokeWidth="14.5"
             strokeDasharray="1 2"
           />
-          <use href="#heart" data-part="loop" strokeDasharray="1 2" />
+          <use href={`#${heartId}`} data-part="loop" strokeDasharray="1 2" />
         </g>
         <g>
           <use
-            href="#tail"
+            href={`#${tailId}`}
             data-part="tail"
-            clipPath="url(#right)"
+            clipPath={`url(#${rightClipId})`}
             className="stroke-wine"
             strokeWidth="14.5"
             strokeDasharray="1 2"
           />
-          <use href="#tail" data-part="tail" strokeDasharray="1 2" />
+          <use href={`#${tailId}`} data-part="tail" strokeDasharray="1 2" />
         </g>
         {/* Weave the first strand back over the last at the centre. */}
-        <g clipPath="url(#crossing)">
+        <g clipPath={`url(#${crossingClipId})`}>
           <use
-            href="#thread"
+            href={`#${threadId}`}
             data-part="thread"
             className="stroke-wine"
             strokeWidth="14"
             strokeDasharray="1 2"
           />
-          <use href="#thread" data-part="thread" strokeDasharray="1 2" />
+          <use href={`#${threadId}`} data-part="thread" strokeDasharray="1 2" />
         </g>
       </svg>
     </div>

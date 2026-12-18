@@ -15,7 +15,7 @@ export function NotFoundPage() {
           The page you’re looking for doesn’t exist or may have moved.
         </p>
         <Link
-          to="/"
+          to="/demo"
           className="mt-6 inline-flex min-h-12 items-center rounded-full bg-wine-dark px-6 text-sm font-semibold text-white transition-colors hover:bg-wine"
         >
           Back to Community

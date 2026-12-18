@@ -1,34 +1,55 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, type RouteObject } from 'react-router'
+import { RootLayout } from './components/RootLayout'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteErrorPage } from './pages/RouteErrorPage'
 
-export const router = createBrowserRouter([
+function EmptyHydrateFallback() {
+  return null
+}
+
+export const routes: RouteObject[] = [
   {
     path: '/',
+    Component: RootLayout,
     ErrorBoundary: RouteErrorPage,
+    HydrateFallback: EmptyHydrateFallback,
     children: [
       {
         index: true,
         lazy: async () => {
-          const { CommunityPage } = await import('./pages/CommunityPage')
-          return { Component: CommunityPage }
+          const { WriteupPage } = await import('./pages/WriteupPage')
+          return { Component: WriteupPage }
         },
       },
       {
-        path: 'members/:memberId',
-        lazy: async () => {
-          const { MemberProfilePage } = await import('./pages/MemberProfilePage')
-          return { Component: MemberProfilePage }
-        },
-      },
-      {
-        path: 'profile',
-        lazy: async () => {
-          const { ProfilePage } = await import('./pages/ProfilePage')
-          return { Component: ProfilePage }
-        },
+        path: 'demo',
+        children: [
+          {
+            index: true,
+            lazy: async () => {
+              const { CommunityPage } = await import('./pages/CommunityPage')
+              return { Component: CommunityPage }
+            },
+          },
+          {
+            path: 'members/:memberId',
+            lazy: async () => {
+              const { MemberProfilePage } = await import('./pages/MemberProfilePage')
+              return { Component: MemberProfilePage }
+            },
+          },
+          {
+            path: 'profile',
+            lazy: async () => {
+              const { ProfilePage } = await import('./pages/ProfilePage')
+              return { Component: ProfilePage }
+            },
+          },
+        ],
       },
       { path: '*', Component: NotFoundPage },
     ],
   },
-])
+]
+
+export const router = createBrowserRouter(routes)

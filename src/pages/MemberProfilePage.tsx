@@ -37,8 +37,6 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
   const member = isValidId ? profile.data : null
   const voucherMember = voucher.data
   const since = member ? formatMemberSince(member.createdAt) : null
-  const area = member ? [member.neighborhood, member.city].filter(Boolean).join(', ') : ''
-  const hostsRoom = Boolean(member?.roomPricePerNight && member?.roomImageUrl)
 
   const infoItems = member
     ? [
@@ -71,6 +69,7 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
 
         {isValidId && profile.isPending && (
           <div role="status" className="space-y-8" aria-label="Loading member profile">
+            <h1 className="sr-only">{isOwnProfile ? 'Your profile' : 'Member profile'}</h1>
             <div className="flex flex-col gap-7 sm:flex-row">
               <div className="aspect-[4/5] w-56 shrink-0 rounded-[26px] bg-stone-100 motion-safe:animate-pulse sm:w-[248px]" />
               <div className="flex-1 space-y-4 pt-2">
@@ -83,13 +82,17 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
         )}
 
         {isValidId && profile.isError && (
-          <RequestError error={profile.error} retry={profile.refetch} />
+          <>
+            <h1 className="sr-only">{isOwnProfile ? 'Your profile' : 'Member profile'}</h1>
+            <RequestError error={profile.error} retry={profile.refetch} />
+          </>
         )}
         {member === null && (
           <div className="py-12 text-center">
-            <p className="text-muted">This member couldn’t be found.</p>
+            <h1 className="text-xl font-bold tracking-tight text-ink">Member not found</h1>
+            <p className="mt-2 text-muted">This member couldn’t be found.</p>
             <Link
-              to="/"
+              to="/demo"
               className="mt-4 inline-flex min-h-11 items-center rounded-full bg-wine-dark px-5 text-sm font-semibold text-white transition-colors hover:bg-wine"
             >
               Back to Community
@@ -121,9 +124,9 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
                 <h1 className="mt-3 text-4xl leading-tight font-extrabold tracking-[-0.04em] sm:text-[42px]">
                   {member.name}
                 </h1>
-                {area && (
+                {member.area && (
                   <p className="mt-1 text-sm font-semibold text-muted">
-                    {hostsRoom ? `Hosts a room in ${area}` : `Lives in ${area}`}
+                    {member.hostsRoom ? `Hosts a room in ${member.area}` : `Lives in ${member.area}`}
                   </p>
                 )}
                 {member.bio && (
@@ -153,6 +156,7 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
                       Founding Kiki member
                     </span>
                   )}
+                  {voucher.isError && <RequestError error={voucher.error} retry={voucher.refetch} />}
                   {since && (
                     <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm font-medium text-ink">
                       <Calendar size={15} className="text-muted" />

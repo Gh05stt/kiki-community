@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Keep in sync with PINNED_QUERY in src/pages/WriteupPage.tsx. */
+@custom-variant pinned (@media (min-width: 1024px) and (min-height: 680px) and (prefers-reduced-motion: no-preference));
+
 @theme {
   --font-sans: 'Inter Variable', sans-serif;
   --color-ink: #0d211d;
@@ -8,5 +11,43 @@
   --color-wine-deep: #5c2031;
   --color-wine-soft: #f4e4e8;
   --color-surface: #f4f4f4;
-  --color-muted: #707879;
+  --color-muted: #5f6768;
+}
+
+@layer base {
+  html {
+    scroll-padding-bottom: 130px;
+  }
+
+  body {
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
 }

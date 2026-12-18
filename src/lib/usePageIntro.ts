@@ -32,7 +32,7 @@ function waitForImage(image: HTMLImageElement) {
 }
 
 export function usePageIntro(dataReady: boolean) {
-  const [visible, setVisible] = useState(() => needsIntro() || !dataReady)
+  const [visible, setVisible] = useState(() => needsIntro())
   const [drawn, setDrawn] = useState(false)
   const [ready, setReady] = useState(false)
 

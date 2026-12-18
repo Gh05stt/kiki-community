@@ -1,6 +1,37 @@
-import type { useMyNetwork } from '../lib/useNetwork'
+import type { Member } from '../lib/community'
+import type { ExtendedMember } from '../lib/useNetwork'
 import { InviteCard, NetworkCard } from './NetworkCard'
 import { RequestError } from './RequestError'
+
+export interface MyNetworkView {
+  voucher: {
+    data: Member | null | undefined
+    isPending: boolean
+    isError: boolean
+    error: Error | null
+    refetch: () => unknown
+  }
+  members: Member[]
+  query: {
+    data: unknown
+    isPending: boolean
+    isError: boolean
+    error: Error | null
+    isFetchNextPageError: boolean
+    hasNextPage: boolean
+    isFetching: boolean
+    isFetchingNextPage: boolean
+    fetchNextPage: (options?: { cancelRefetch?: boolean }) => unknown
+    refetch: () => unknown
+  }
+  extended: {
+    items: ExtendedMember[]
+    isPending: boolean
+    isError: boolean
+    error: Error | null
+    refetch: () => void
+  }
+}
 
 const sectionHeadingClass =
   'mb-0.5 text-2xl leading-[34px] font-bold tracking-[-0.035em] sm:text-[28px]'
@@ -12,7 +43,7 @@ export function MyNetworkSection({
   network,
   onInvite,
 }: {
-  network: ReturnType<typeof useMyNetwork>
+  network: MyNetworkView
   onInvite: () => void
 }) {
   const { voucher, members, query, extended } = network
@@ -21,7 +52,9 @@ export function MyNetworkSection({
     <>
       <section className="mt-12 sm:mt-[52px]">
         <h2 className={sectionHeadingClass}>My Kiki network</h2>
-        {voucher.isError && <RequestError error={voucher.error} retry={voucher.refetch} />}
+        {voucher.isError && voucher.error && (
+          <RequestError error={voucher.error} retry={voucher.refetch} />
+        )}
         <div className={`${membersGridClass} mt-5`}>
           {voucher.isPending && (
             <div
@@ -45,10 +78,10 @@ export function MyNetworkSection({
           ))}
           <InviteCard onClick={onInvite} />
         </div>
-        {query.data && !members.length && !voucher.data && (
+        {Boolean(query.data) && !members.length && !voucher.data && (
           <p className="mt-4 text-sm text-muted">No visible connections yet.</p>
         )}
-        {query.isError && (
+        {query.isError && query.error && (
           <RequestError
             error={query.error}
             retry={() =>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { isValidUuid } from './community'
+import { isSameMemberId, isValidUuid } from './community'
 import { DEMO_USER_ID } from './config'
 import {
   useDirectConnections,
@@ -24,7 +24,7 @@ export function useMemberProfilePage(forcedMemberId?: string) {
   const params = useParams()
   const memberId = forcedMemberId ?? params.memberId ?? ''
   const isValidId = isValidUuid(memberId)
-  const isOwnProfile = memberId === DEMO_USER_ID
+  const isOwnProfile = isSameMemberId(memberId, DEMO_USER_ID)
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -63,7 +63,7 @@ export function useMemberProfilePage(forcedMemberId?: string) {
 
   function goBack() {
     if (location.key !== 'default') void navigate(-1)
-    else void navigate('/')
+    else void navigate('/demo')
   }
 
   return {

@@ -6,13 +6,14 @@ interface Props {
 }
 
 export function MemberRoomCard({ member, isOwnProfile = false }: Props) {
-  if (!member.roomPricePerNight || !member.roomImageUrl) return null
-  const area = [member.neighborhood, member.city].filter(Boolean).join(', ')
+  if (!member.hostsRoom || !member.roomImageUrl) return null
+  const { area } = member
 
   return (
     <aside className="rounded-3xl border border-black/6 bg-white p-5 shadow-[0_8px_32px_rgba(13,33,29,0.08)] lg:sticky lg:top-8">
       <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-stone-100">
         <img
+          key={member.roomImageUrl}
           src={member.roomImageUrl}
           alt={`${isOwnProfile ? 'Your' : `${member.firstName}’s`} room${area ? ` in ${area}` : ''}`}
           onError={(e) => {

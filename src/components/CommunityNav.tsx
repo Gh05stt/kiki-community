@@ -1,20 +1,24 @@
 import { Bell, Calendar, Search, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
-import type { Member } from '../lib/community'
+import { isSameMemberId, type Member } from '../lib/community'
 import { DEMO_USER_ID } from '../lib/config'
 import { Avatar } from './Avatar'
 
 const items = [
-  { label: 'Community', icon: Users, to: '/' },
+  { label: 'Community', icon: Users, to: '/demo' },
   { label: 'Explore', icon: Search, to: null },
   { label: 'Trips', icon: Calendar, to: null },
   { label: 'Notifications', icon: Bell, to: null },
-  { label: 'Profile', icon: null, to: '/profile' },
+  { label: 'Profile', icon: null, to: '/demo/profile' },
 ] as const
 
 export function CommunityNav({ viewer }: { viewer?: Member | null }) {
   const { pathname } = useLocation()
-  const isOwnMemberRoute = pathname === `/members/${DEMO_USER_ID}`
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  const memberRouteId = normalizedPath.startsWith('/demo/members/')
+    ? decodeURIComponent(normalizedPath.slice('/demo/members/'.length))
+    : null
+  const isOwnMemberRoute = memberRouteId !== null && isSameMemberId(memberRouteId, DEMO_USER_ID)
   const baseClass =
     'flex h-[60px] flex-col items-center justify-center gap-1 rounded-full text-[clamp(8px,2.6vw,11px)] font-semibold sm:text-[11px]'
   const linkClass = `${baseClass} hover:bg-black/5 motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 aria-[current]:bg-[#e9e9e9] aria-[current]:text-wine`
@@ -27,10 +31,10 @@ export function CommunityNav({ viewer }: { viewer?: Member | null }) {
     >
       {items.map(({ label, icon: Icon, to }) => {
         const active =
-          to === '/profile'
-            ? pathname === '/profile' || isOwnMemberRoute
-            : to === '/'
-              ? pathname === '/' || (pathname.startsWith('/members/') && !isOwnMemberRoute)
+          to === '/demo/profile'
+            ? normalizedPath === '/demo/profile' || isOwnMemberRoute
+            : to === '/demo'
+              ? normalizedPath === '/demo' || (memberRouteId !== null && !isOwnMemberRoute)
               : false
 
         const content = (

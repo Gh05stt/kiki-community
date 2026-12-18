@@ -33,7 +33,7 @@ export function useCommunityPage() {
     }
   }, [])
 
-  const inviteUrl = new URL('/', window.location.origin)
+  const inviteUrl = new URL('/demo', window.location.origin)
   inviteUrl.search = `?invite=${DEMO_CLUB.code}`
 
   function openPanel(next: InfoPanel | null) {
@@ -60,8 +60,13 @@ export function useCommunityPage() {
     const ok = await writeClipboard(inviteUrl.href)
     if (!mounted.current || seq !== actionSeq.current) return
     setLinkCopyStatus(ok ? 'copied' : 'failed')
-    if (copyTimer.current) window.clearTimeout(copyTimer.current)
-    copyTimer.current = window.setTimeout(() => setLinkCopyStatus('idle'), 1800)
+    if (copyTimer.current) {
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = null
+    }
+    if (ok) {
+      copyTimer.current = window.setTimeout(() => setLinkCopyStatus('idle'), 1800)
+    }
   }
 
   return {

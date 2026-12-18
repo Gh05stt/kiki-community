@@ -48,7 +48,7 @@ export function InfoDialog({
         if (event.target === event.currentTarget) onClose()
       }}
       aria-labelledby={titleId}
-      className="m-auto max-h-[85dvh] w-[min(560px,92vw)] rounded-[32px] text-ink backdrop:bg-ink/40"
+      className="m-auto max-h-[85dvh] w-[min(560px,92vw)] rounded-[32px] bg-white text-ink backdrop:bg-ink/40"
     >
       <div className="space-y-4 px-4 pt-4 pb-6">
         <div className="flex items-center justify-between gap-2">
@@ -121,7 +121,6 @@ export function InfoDialog({
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                aria-live="polite"
                 data-copied={linkCopied || undefined}
                 className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-semibold text-white transition-all duration-200 active:scale-95 sm:px-5 ${
                   linkCopied ? 'scale-[1.03] bg-wine' : 'bg-wine-dark hover:bg-wine'
@@ -144,6 +143,9 @@ export function InfoDialog({
                 </span>
                 {linkCopied ? 'Copied' : 'Copy'}
               </button>
+              <span role="status" className="sr-only">
+                {linkCopied ? 'Invite link copied' : ''}
+              </span>
               {linkCopyStatus === 'failed' && (
                 <span role="status" className="text-xs font-medium text-muted">
                   Clipboard unavailable — select and copy the link above.

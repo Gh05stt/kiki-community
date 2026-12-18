@@ -1,6 +1,6 @@
 import { DEMO_USER_ID } from './config'
 import type { MemberRow, ProfileDetails } from './database'
-import { supabase } from './supabase'
+import { supabase, supabaseClientKey } from './supabase'
 
 const PAGE_SIZE = 20
 const UUID_RE = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
@@ -10,8 +10,12 @@ export function isValidUuid(id: string) {
   return UUID_RE.test(id)
 }
 
+export function isSameMemberId(a: string, b: string) {
+  return a.toLowerCase() === b.toLowerCase()
+}
+
 export function memberPath(id: string, viewerId = DEMO_USER_ID) {
-  return id === viewerId ? '/profile' : `/members/${encodeURIComponent(id)}`
+  return isSameMemberId(id, viewerId) ? '/demo/profile' : `/demo/members/${encodeURIComponent(id)}`
 }
 
 function validateId(id: string) {
@@ -74,6 +78,9 @@ function member(row: MemberRow) {
 export type Member = ReturnType<typeof member>
 
 function profile(row: MemberRow & ProfileDetails) {
+  const neighborhood = row.neighborhood ?? null
+  const roomPricePerNight = row.room_price_per_night ?? null
+  const roomImageUrl = row.room_image_url ?? null
   return {
     ...member(row),
     bio: row.bio,
@@ -84,9 +91,11 @@ function profile(row: MemberRow & ProfileDetails) {
     hometown: row.hometown ?? null,
     occupation: row.occupation ?? null,
     languages: row.languages ?? null,
-    neighborhood: row.neighborhood ?? null,
-    roomPricePerNight: row.room_price_per_night ?? null,
-    roomImageUrl: row.room_image_url ?? null,
+    neighborhood,
+    area: [neighborhood, row.city].filter(Boolean).join(', '),
+    roomPricePerNight,
+    roomImageUrl,
+    hostsRoom: Boolean(roomPricePerNight && roomImageUrl),
   }
 }
 export type MemberProfile = ReturnType<typeof profile>
@@ -100,23 +109,14 @@ function page<T, C>(records: T[], cursor: (row: T) => C) {
 
 // This deployment returns PGRST202 for the documented profile function.
 // Only a missing function permits a single public users lookup.
-let profileRpcAvailable = true
+const profileRpcStatus = new Map<string, boolean>()
+const profileRpcProbe = new Map<string, Promise<boolean>>()
 export function resetProfileRpcAvailability() {
-  profileRpcAvailable = true
+  profileRpcStatus.clear()
+  profileRpcProbe.clear()
 }
 
-export async function getMemberProfile(id: string): Promise<MemberProfile | null> {
-  validateId(id)
-  if (profileRpcAvailable) {
-    const result = await supabase().rpc('get_member_profile', { p_member_id: id })
-    if (result.error?.code !== 'PGRST202') {
-      const profiles = rows(result)
-      if (profiles.length > 1) throw new NetworkIntegrityError()
-      const row = profiles[0]
-      return row ? profile(row) : null
-    }
-    profileRpcAvailable = false
-  }
+async function fetchProfileFromUsers(id: string): Promise<MemberProfile | null> {
   const { data, error } = await supabase()
     .from('users')
     .select(
@@ -126,6 +126,62 @@ export async function getMemberProfile(id: string): Promise<MemberProfile | null
     .maybeSingle()
   if (error) throw new Error('Profile request failed', { cause: error })
   return data ? profile({ ...data, user_id: data.id }) : null
+}
+
+export async function getMemberProfile(id: string): Promise<MemberProfile | null> {
+  validateId(id)
+  const clientKey = supabaseClientKey()
+  const knownAvailable = profileRpcStatus.get(clientKey)
+
+  if (knownAvailable === false) {
+    return fetchProfileFromUsers(id)
+  }
+
+  // Wait for any in-flight first probe for this client so concurrent initial
+  // profile loads don't double-fire a PGRST202 404.
+  const pendingProbe = profileRpcProbe.get(clientKey)
+  if (pendingProbe) {
+    const available = await pendingProbe
+    if (!available) return fetchProfileFromUsers(id)
+  }
+
+  if (knownAvailable === undefined && !profileRpcProbe.has(clientKey)) {
+    const rpcPromise = Promise.resolve(supabase().rpc('get_member_profile', { p_member_id: id }))
+    const probe = rpcPromise.then(
+      (res) => {
+        const available = res.error?.code !== 'PGRST202'
+        if (!available) profileRpcStatus.set(clientKey, false)
+        else if (!res.error) profileRpcStatus.set(clientKey, true)
+        return available
+      },
+      () => true,
+    )
+    profileRpcProbe.set(clientKey, probe)
+    try {
+      const result = await rpcPromise
+      if (result.error?.code !== 'PGRST202') {
+        const profiles = rows(result)
+        if (profiles.length > 1) throw new NetworkIntegrityError()
+        const row = profiles[0]
+        return row ? profile(row) : null
+      }
+      return fetchProfileFromUsers(id)
+    } finally {
+      if (profileRpcProbe.get(clientKey) === probe) {
+        profileRpcProbe.delete(clientKey)
+      }
+    }
+  }
+
+  const result = await supabase().rpc('get_member_profile', { p_member_id: id })
+  if (result.error?.code !== 'PGRST202') {
+    const profiles = rows(result)
+    if (profiles.length > 1) throw new NetworkIntegrityError()
+    const row = profiles[0]
+    return row ? profile(row) : null
+  }
+  profileRpcStatus.set(clientKey, false)
+  return fetchProfileFromUsers(id)
 }
 
 export async function getVouchedMembers(id: string, cursor?: DateCursor) {
