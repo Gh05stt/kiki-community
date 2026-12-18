@@ -16,6 +16,11 @@ export function getScrollBehavior(): ScrollBehavior {
   return reduced ? 'auto' : 'smooth'
 }
 
+/** Recalculates pinned ScrollTrigger positions after fonts and screenshots settle. */
+export function refreshWriteupLayout() {
+  ScrollTrigger.refresh()
+}
+
 export function useActiveSection() {
   const [activeSection, setActiveSection] = useState<string>(SECTIONS[0].id)
 

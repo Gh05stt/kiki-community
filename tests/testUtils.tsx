@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { resetProfileRpcAvailability } from '../src/lib/community'
+import { markAllIntrosSeen } from '../src/lib/usePageIntro'
 
 export const id = (n: number) => '00000000-0000-0000-0000-' + String(n).padStart(12, '0')
 export const date = '2026-12-15T09:45:27.248049+00:00'
@@ -67,7 +68,7 @@ export function setupTestEnv() {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co')
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-publishable-key')
     vi.stubGlobal('fetch', request)
-    sessionStorage.setItem('kiki.community.loaded', '1')
+    markAllIntrosSeen()
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: (query: string) => ({

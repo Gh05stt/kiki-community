@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { DEMO_USER_ID } from '../src/lib/config'
+import { resetIntroState } from '../src/lib/usePageIntro'
 import { CommunityPage } from '../src/pages/CommunityPage'
 import { date, id, records, response, row, setupTestEnv } from './testUtils'
 
@@ -301,7 +302,7 @@ it('opens copied dialog when clipboard settles uninterrupted, but ignores stale 
 })
 
 it('shows KikiLoader on first visit until primary data loads (without blocking on extended network) and skips it afterwards', async () => {
-  sessionStorage.removeItem('kiki.community.loaded')
+  resetIntroState()
   const voucherDeferred = Promise.withResolvers<Response>()
   const extendedDeferred = Promise.withResolvers<Response>()
   request.mockImplementation(async (url, init) => {

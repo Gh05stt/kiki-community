@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { cleanup, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { resetIntroState } from '../src/lib/usePageIntro'
+import { FEATURES } from '../src/lib/writeupContent'
 import { WriteupPage } from '../src/pages/WriteupPage'
 import { setupTestEnv } from './testUtils'
 
-const { mount } = setupTestEnv()
+const { mount, dismissIntro } = setupTestEnv()
 
 it('renders every writeup section with its heading', () => {
   mount(<WriteupPage />, ['/'])
@@ -59,5 +61,71 @@ it('lists the three tables and the five Supabase functions', () => {
     'get_vouch_path',
   ]) {
     expect(functions.textContent).toContain(name)
+  }
+})
+
+it('shows KikiLoader on initial load until fonts and screenshots preload, then skips it on revisit', async () => {
+  resetIntroState()
+
+  const fontsDeferred = Promise.withResolvers<void>()
+  const loadFont = vi.fn(() => fontsDeferred.promise.then(() => []))
+  const originalFonts = document.fonts
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { load: loadFont, ready: fontsDeferred.promise },
+  })
+
+  const createdImages: FakeImage[] = []
+  class FakeImage {
+    src = ''
+    decoding = 'async'
+    complete = false
+    private listeners = new Map<string, Array<() => void>>()
+    constructor() {
+      createdImages.push(this)
+    }
+    triggerLoad() {
+      this.complete = true
+      for (const fn of this.listeners.get('load') ?? []) fn()
+    }
+    addEventListener(type: string, fn: () => void) {
+      const list = this.listeners.get(type) ?? []
+      list.push(fn)
+      this.listeners.set(type, list)
+    }
+    decode() {
+      return Promise.resolve()
+    }
+  }
+  vi.stubGlobal('Image', FakeImage)
+
+  try {
+    mount(<WriteupPage />, ['/'])
+
+    const loader = screen.getByRole('status', { name: 'Loading Kiki' })
+    expect(loader.getAttribute('data-ready')).toBe('false')
+    expect(loadFont).toHaveBeenCalled()
+    expect(createdImages.map((img) => img.src)).toEqual(FEATURES.map((f) => f.screenshot))
+
+    // Still not ready while fonts and images are pending.
+    await Promise.resolve()
+    expect(loader.getAttribute('data-ready')).toBe('false')
+
+    // Complete fonts, images, and the eager DOM screenshot.
+    fontsDeferred.resolve(undefined)
+    for (const img of createdImages) img.triggerLoad()
+    for (const img of Array.from(document.images)) {
+      if (img.loading !== 'lazy') img.dispatchEvent(new Event('load'))
+    }
+
+    await dismissIntro()
+    expect(screen.queryByRole('status', { name: 'Loading Kiki' })).toBeNull()
+
+    // Revisiting in the same session skips the loader.
+    cleanup()
+    mount(<WriteupPage />, ['/'])
+    expect(screen.queryByRole('status', { name: 'Loading Kiki' })).toBeNull()
+  } finally {
+    Object.defineProperty(document, 'fonts', { configurable: true, value: originalFonts })
   }
 })

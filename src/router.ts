@@ -1,19 +1,16 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { DemoLayout } from './components/DemoLayout'
+import { IntroHydrateFallback } from './components/KikiLoader'
 import { RootLayout } from './components/RootLayout'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteErrorPage } from './pages/RouteErrorPage'
-
-function EmptyHydrateFallback() {
-  return null
-}
 
 export const routes: RouteObject[] = [
   {
     path: '/',
     Component: RootLayout,
     ErrorBoundary: RouteErrorPage,
-    HydrateFallback: EmptyHydrateFallback,
+    HydrateFallback: IntroHydrateFallback,
     children: [
       {
         index: true,

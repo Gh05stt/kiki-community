@@ -1,4 +1,14 @@
 import { useEffect, useId, useRef } from 'react'
+import { hasSeenIntro, type PageIntroKey } from '../lib/usePageIntro'
+
+export function IntroHydrateFallback() {
+  const pathname = typeof window === 'undefined' ? '' : window.location.pathname
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  const page: PageIntroKey | null =
+    normalized === '/' ? 'writeup' : normalized === '/demo' ? 'community' : null
+  if (!page || hasSeenIntro(page)) return null
+  return <div className="fixed inset-0 z-50 bg-wine" aria-hidden="true" />
+}
 
 interface Props {
   ready: boolean

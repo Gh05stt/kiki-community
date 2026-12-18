@@ -20,7 +20,16 @@ export function CommunityPage() {
     copyCode,
     copyLink,
   } = useCommunityPage()
-  const { visible, ready, dismiss } = usePageIntro(!viewer.isPending && network.isReady)
+  const avatarUrls = [
+    viewer.data?.avatar,
+    network.voucher.data?.avatar,
+    ...network.members.map((member) => member.avatar),
+  ].filter((url): url is string => Boolean(url))
+
+  const { visible, ready, dismiss } = usePageIntro('community', {
+    dataReady: !viewer.isPending && network.isReady,
+    images: avatarUrls,
+  })
 
   return (
     <>

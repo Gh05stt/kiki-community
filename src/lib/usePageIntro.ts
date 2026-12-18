@@ -1,40 +1,51 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { preloadPage } from './preload'
 
-const introKey = 'kiki.community.loaded'
+export type PageIntroKey = 'writeup' | 'community'
 
-function needsIntro() {
-  try {
-    return !sessionStorage.getItem(introKey)
-  } catch {
-    return true
-  }
+const ALL_INTRO_KEYS: readonly PageIntroKey[] = ['writeup', 'community']
+const seenPages = new Set<PageIntroKey>()
+
+export function hasSeenIntro(page: PageIntroKey): boolean {
+  return seenPages.has(page)
 }
 
-function markIntroSeen() {
-  try {
-    sessionStorage.setItem(introKey, '1')
-  } catch {
-    // Storage may be unavailable in private browsing.
-  }
+export function markIntroSeen(page: PageIntroKey): void {
+  seenPages.add(page)
 }
 
-function waitForImage(image: HTMLImageElement) {
-  const decode = () =>
-    typeof image.decode === 'function' ? image.decode().catch(() => {}) : Promise.resolve()
-  if (image.complete) return decode()
-  return new Promise<void>((resolve) => {
-    const done = () => {
-      void decode().finally(resolve)
-    }
-    image.addEventListener('load', done, { once: true })
-    image.addEventListener('error', () => resolve(), { once: true })
-  })
+export function markAllIntrosSeen(): void {
+  for (const page of ALL_INTRO_KEYS) seenPages.add(page)
 }
 
-export function usePageIntro(dataReady: boolean) {
-  const [visible, setVisible] = useState(() => needsIntro())
+export function resetIntroState(): void {
+  seenPages.clear()
+}
+
+export interface UsePageIntroOptions {
+  /** Whether async page data has finished loading. Defaults to true. */
+  dataReady?: boolean
+  /** Image URLs to preload and decode before revealing the page. */
+  images?: readonly string[]
+  /** Called once preloading finishes, right before the loader fades out. */
+  onReady?: () => void
+}
+
+export function usePageIntro(
+  page: PageIntroKey,
+  { dataReady = true, images, onReady }: UsePageIntroOptions = {},
+) {
+  const [visible, setVisible] = useState(() => !hasSeenIntro(page))
   const [drawn, setDrawn] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [preloaded, setPreloaded] = useState(false)
+  const [timedOut, setTimedOut] = useState(false)
+  const onReadyRef = useRef(onReady)
+
+  useEffect(() => {
+    onReadyRef.current = onReady
+  }, [onReady])
+
+  const imagesKey = images ? images.filter(Boolean).join('\0') : ''
 
   useEffect(() => {
     if (!visible) return
@@ -42,7 +53,7 @@ export function usePageIntro(dataReady: boolean) {
     const duration = reduced ? 0 : 640
     const drawTimer = window.setTimeout(() => setDrawn(true), duration)
     // Safety cap so the overlay never blocks the page indefinitely if a request stalls.
-    const safetyTimer = window.setTimeout(() => setReady(true), 6000)
+    const safetyTimer = window.setTimeout(() => setTimedOut(true), 6000)
     return () => {
       window.clearTimeout(drawTimer)
       window.clearTimeout(safetyTimer)
@@ -50,29 +61,32 @@ export function usePageIntro(dataReady: boolean) {
   }, [visible])
 
   useEffect(() => {
-    if (!visible || !drawn || !dataReady || ready) return
+    if (!visible || !dataReady || preloaded) return
     let active = true
-    const fontsReady = document.fonts?.ready ?? Promise.resolve()
-    const assets = [fontsReady, ...Array.from(document.images, waitForImage)]
-    void Promise.allSettled(assets).then(() => {
-      if (active) setReady(true)
+    const urls = imagesKey ? imagesKey.split('\0') : []
+    void preloadPage({ images: urls }).then(() => {
+      if (!active) return
+      onReadyRef.current?.()
+      setPreloaded(true)
     })
     return () => {
       active = false
     }
-  }, [visible, drawn, dataReady, ready])
+  }, [visible, dataReady, preloaded, imagesKey])
+
+  const ready = timedOut || (drawn && preloaded)
 
   useEffect(() => {
     if (!visible || !ready) return
     const timer = window.setTimeout(() => {
-      markIntroSeen()
+      markIntroSeen(page)
       setVisible(false)
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [visible, ready])
+  }, [page, visible, ready])
 
   function dismiss() {
-    markIntroSeen()
+    markIntroSeen(page)
     setVisible(false)
   }
 

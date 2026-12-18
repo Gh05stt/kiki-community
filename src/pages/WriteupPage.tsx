@@ -1,10 +1,15 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { FeatureShowcase } from '../components/FeatureShowcase'
+import { KikiLoader } from '../components/KikiLoader'
 import { SchemaDiagram } from '../components/SchemaDiagram'
 import { DataTable, InlineCode } from '../components/WriteupDataTable'
 import { WriteupNav } from '../components/WriteupNav'
-import { useActiveSection } from '../lib/useWriteupPage'
+import { usePageIntro } from '../lib/usePageIntro'
+import { refreshWriteupLayout, useActiveSection } from '../lib/useWriteupPage'
+import { FEATURES } from '../lib/writeupContent'
+
+const WRITEUP_IMAGES = FEATURES.map((feature) => feature.screenshot)
 
 const articleColumnClass = 'mx-auto w-full max-w-[680px] px-6'
 const sectionHeadingClass =
@@ -15,9 +20,15 @@ const proseClass = `mt-4 ${proseBodyClass}`
 
 export function WriteupPage() {
   const { activeSection, scrollToSection } = useActiveSection()
+  const { visible, ready, dismiss } = usePageIntro('writeup', {
+    images: WRITEUP_IMAGES,
+    onReady: refreshWriteupLayout,
+  })
 
   return (
-    <div className="min-h-dvh bg-white text-ink">
+    <>
+      {visible && <KikiLoader ready={ready} onDone={dismiss} />}
+      <div inert={visible} className="min-h-dvh bg-white text-ink">
       <WriteupNav activeSection={activeSection} onSelectSection={scrollToSection} />
 
       <main className="pt-28 pb-32 sm:pt-36">
@@ -292,6 +303,7 @@ export function WriteupPage() {
           </p>
         </div>
       </main>
-    </div>
+      </div>
+    </>
   )
 }
