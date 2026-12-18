@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { GITHUB_REPO_URL } from '../src/lib/config'
 import { resetIntroState } from '../src/lib/usePageIntro'
 import { FEATURES } from '../src/lib/writeupContent'
 import { WriteupPage } from '../src/pages/WriteupPage'
@@ -20,12 +21,16 @@ it('renders every writeup section with its heading', () => {
   }
 })
 
-it('links the section nav to anchors and the demo to /demo', () => {
+it('links the section nav to anchors, the demo to /demo, and the repo to GitHub', () => {
   mount(<WriteupPage />, ['/'])
 
   expect(screen.getByRole('link', { name: 'Pagination' }).getAttribute('href')).toBe('#pagination')
   expect(screen.getByRole('link', { name: /see the demo/i }).getAttribute('href')).toBe('/demo')
   expect(screen.getByRole('link', { name: /open the demo/i }).getAttribute('href')).toBe('/demo')
+  const githubLink = screen.getByRole('link', { name: /view on github/i })
+  expect(githubLink.getAttribute('href')).toBe(GITHUB_REPO_URL)
+  expect(githubLink.getAttribute('target')).toBe('_blank')
+  expect(githubLink.getAttribute('rel')).toBe('noreferrer')
   expect(screen.queryByRole('button', { name: /video demo/i })).toBeNull()
 })
 
