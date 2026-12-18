@@ -135,3 +135,50 @@ it('sorts out-of-order vouch path rows by step_index and handles all edge direct
     [2, 'Oliver'],
   ])
 })
+
+it('rejects uppercase UUID self-vouches, non-tree V-shape vouch paths, and preserves astral initials', async () => {
+  const upperId = '00000000-0000-0000-0000-00000000000A'
+  const lowerRow = { ...row(10, '𠀀lex'), user_id: upperId.toLowerCase() }
+  request
+    .mockResolvedValueOnce(response([lowerRow]))
+    .mockResolvedValueOnce(response([lowerRow]))
+    .mockResolvedValueOnce(
+      response([
+        {
+          step_index: 0,
+          user_id: id(1),
+          first_name: 'Rodger',
+          last_name: 'Test',
+          avatar_url: null,
+          country_code: 'GB',
+          edge_direction: null,
+        },
+        {
+          step_index: 1,
+          user_id: id(2),
+          first_name: 'Charlotte',
+          last_name: 'Test',
+          avatar_url: null,
+          country_code: 'GB',
+          edge_direction: 'prev_vouched_for',
+        },
+        {
+          step_index: 2,
+          user_id: id(3),
+          first_name: 'Oliver',
+          last_name: 'Test',
+          avatar_url: null,
+          country_code: 'GB',
+          edge_direction: 'vouched_for_prev',
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(response([lowerRow]))
+
+  await expect(getVouchedMembers(upperId)).rejects.toBeInstanceOf(NetworkIntegrityError)
+  await expect(getVoucherMember(upperId)).rejects.toBeInstanceOf(NetworkIntegrityError)
+  await expect(getVouchPath(id(1), id(3))).rejects.toBeInstanceOf(NetworkIntegrityError)
+
+  const profile = await getMemberProfile(id(10))
+  expect(profile?.initials).toBe('𠀀T')
+})

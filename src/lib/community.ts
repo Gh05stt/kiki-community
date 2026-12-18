@@ -49,7 +49,9 @@ function formatName(firstName: string, lastName: string) {
 }
 
 function formatInitials(firstName: string, lastName: string) {
-  return ((firstName[0] ?? '') + (lastName[0] ?? '')).toUpperCase()
+  const first = [...firstName][0] ?? ''
+  const last = [...lastName][0] ?? ''
+  return (first + last).toUpperCase()
 }
 
 export function formatMemberSince(isoDate: string): string | null {
@@ -194,7 +196,7 @@ export async function getVouchedMembers(id: string, cursor?: DateCursor) {
     }),
   )
   const result = page(records, (row) => ({ date: row.accepted_at, id: row.vouch_id }))
-  if (records.some((row) => row.user_id === id)) throw new NetworkIntegrityError()
+  if (records.some((row) => isSameMemberId(row.user_id, id))) throw new NetworkIntegrityError()
   return { ...result, items: result.items.map(member) }
 }
 
@@ -202,7 +204,9 @@ export async function getVoucherMember(id: string) {
   const records = rows(
     await supabase().rpc('get_voucher_members', { p_member_id: validateId(id), p_limit: 1 }),
   )
-  if (records.length > 1 || records[0]?.user_id === id) throw new NetworkIntegrityError()
+  if (records.length > 1 || (records[0] && isSameMemberId(records[0].user_id, id))) {
+    throw new NetworkIntegrityError()
+  }
   return records.length ? member(records[0]) : null
 }
 
@@ -253,7 +257,7 @@ export async function getVouchPath(viewerId: string, targetId: string): Promise<
       p_target_id: validateId(targetId),
     }),
   )
-  return records
+  const sorted = records
     .map((row) => {
       const { flag } = toFlag(row.country_code)
       return {
@@ -268,4 +272,22 @@ export async function getVouchPath(viewerId: string, targetId: string): Promise<
       }
     })
     .sort((a, b) => a.stepIndex - b.stepIndex)
+
+  // In Kiki's invitation tree (no self-vouches, at most one voucher per member),
+  // a simple path has unique members and can only go up (vouched_for_prev) to the LCA
+  // and then down (prev_vouched_for) — never down then back up.
+  const seen = new Set<string>()
+  let descended = false
+  for (const node of sorted) {
+    const key = node.id.toLowerCase()
+    if (seen.has(key)) throw new NetworkIntegrityError()
+    seen.add(key)
+    if (node.edgeDirection === 'prev_vouched_for') {
+      descended = true
+    } else if (descended && node.edgeDirection === 'vouched_for_prev') {
+      throw new NetworkIntegrityError()
+    }
+  }
+
+  return sorted
 }

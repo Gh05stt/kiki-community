@@ -32,7 +32,6 @@ export function useMemberProfilePage(forcedMemberId?: string) {
     window.scrollTo?.({ top: 0 })
   }, [memberId])
 
-  const viewer = useMemberProfile(DEMO_USER_ID)
   const profile = useMemberProfile(memberId)
   const voucher = useVoucherMember(memberId)
   const reviews = useMemberReviews(memberId)
@@ -40,7 +39,7 @@ export function useMemberProfilePage(forcedMemberId?: string) {
   const { directConnections } = useDirectConnections(DEMO_USER_ID)
 
   const directConnectionIds = useMemo(
-    () => new Set(directConnections.map((m) => m.id)),
+    () => new Set(directConnections.map((m) => m.id.toLowerCase())),
     [directConnections],
   )
 
@@ -69,7 +68,6 @@ export function useMemberProfilePage(forcedMemberId?: string) {
   return {
     isValidId,
     isOwnProfile,
-    viewer,
     profile,
     voucher,
     reviews,

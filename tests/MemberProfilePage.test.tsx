@@ -3,6 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, it } from 'vitest'
+import { DemoLayout } from '../src/components/DemoLayout'
+import { getMemberProfile } from '../src/lib/community'
 import { DEMO_USER_ID } from '../src/lib/config'
 import { CommunityPage } from '../src/pages/CommunityPage'
 import { MemberProfilePage } from '../src/pages/MemberProfilePage'
@@ -152,15 +154,15 @@ it('does not fan out extended network RPCs when loading a member profile directl
 
   mount(
     <Routes>
-      <Route path="/members/:memberId" element={<MemberProfilePage />} />
+      <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
     </Routes>,
-    [`/members/${id(3)}`],
+    [`/demo/members/${id(3)}`],
   )
   expect(await screen.findByText('Member3 Test')).toBeTruthy()
   expect(await screen.findByText('No reviews yet.')).toBeTruthy()
 })
 
-it('handles invalid member IDs cleanly with a heading and no error alert', async () => {
+it('handles invalid member IDs and malformed percent-encoding cleanly without crashing CommunityNav', async () => {
   request.mockImplementation(async (url) => {
     const fn = String(url).split('/').pop()
     if (fn === 'get_member_profile') return response([row(1, 'Rodger')])
@@ -171,13 +173,28 @@ it('handles invalid member IDs cleanly with a heading and no error alert', async
 
   mount(
     <Routes>
-      <Route path="/members/:memberId" element={<MemberProfilePage />} />
+      <Route element={<DemoLayout />}>
+        <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
+      </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>,
-    ['/members/not-a-uuid'],
+    ['/demo/members/not-a-uuid'],
   )
   expect(await screen.findByRole('heading', { level: 1, name: 'Member not found' })).toBeTruthy()
   expect(screen.getByText('This member couldn’t be found.')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  cleanup()
+  mount(
+    <Routes>
+      <Route element={<DemoLayout />}>
+        <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>,
+    ['/demo/members/%E0%A4%A'],
+  )
+  expect(await screen.findByRole('heading', { level: 1, name: 'Member not found' })).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
@@ -191,6 +208,9 @@ it('ignores a late response after the selected member changes', async () => {
     if (fn === 'get_member_profile') return response([row(1, 'Rodger')])
     return response([])
   })
+
+  // Prime RPC availability as on a live session so id(2) is tested as a slow navigation, not the cold-start probe.
+  await getMemberProfile(DEMO_USER_ID)
 
   const view = mount(<MemberProfilePage forcedMemberId={id(2)} />)
   view.rerender(
@@ -231,9 +251,11 @@ it('navigates to Rodger profile page from the bottom nav and sets aria-current a
 
   mount(
     <Routes>
-      <Route path="/demo" element={<CommunityPage />} />
-      <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
-      <Route path="/demo/profile" element={<ProfilePage />} />
+      <Route element={<DemoLayout />}>
+        <Route path="/demo" element={<CommunityPage />} />
+        <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
+        <Route path="/demo/profile" element={<ProfilePage />} />
+      </Route>
     </Routes>,
     ['/demo'],
   )
@@ -292,9 +314,9 @@ it('handles location/room copy symmetrically and falls back to /demo on deep-lin
   client.clear()
   mount(
     <Routes>
-      <Route path="/members/:memberId" element={<MemberProfilePage />} />
+      <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
     </Routes>,
-    [`/members/${id(4)}`],
+    [`/demo/members/${id(4)}`],
   )
   expect(await screen.findByText('Lives in Mitte, Berlin')).toBeTruthy()
   expect(screen.queryByText('Request to book')).toBeNull()
@@ -319,9 +341,9 @@ it('surfaces voucher errors on MemberProfilePage and retries cleanly', async () 
 
   mount(
     <Routes>
-      <Route path="/members/:memberId" element={<MemberProfilePage />} />
+      <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
     </Routes>,
-    [`/members/${id(3)}`],
+    [`/demo/members/${id(3)}`],
   )
   expect(await screen.findByText('Oliver Test')).toBeTruthy()
   const alert = await screen.findByRole('alert')
@@ -357,4 +379,76 @@ it('resets MemberRoomCard image visibility when navigating from a broken room im
   )
   const secondImg = (await screen.findByAltText('Oliver’s room in Earlsfield, London')) as HTMLImageElement
   expect(secondImg.hidden).toBe(false)
+})
+
+it('shows the You know badge for direct-connection reviewers, handles not-found/section errors, and sets nav active state for uppercase UUIDs', async () => {
+  request.mockImplementation(async (url, init) => {
+    const fn = String(url).split('/').pop()
+    const body = JSON.parse(String(init?.body))
+    if (fn === 'get_member_profile') {
+      if (body.p_member_id.toLowerCase() === id(99)) return response([])
+      const n = Number(body.p_member_id.slice(-2))
+      return response([row(n, n === 1 ? 'Rodger' : n === 2 ? 'Charlotte' : 'Oliver')])
+    }
+    if (fn === 'get_voucher_members') {
+      return response(body.p_member_id.toLowerCase() === DEMO_USER_ID ? [row(2, 'Charlotte')] : [])
+    }
+    if (fn === 'get_vouched_members') return response([])
+    if (fn === 'get_vouch_path') return response({ message: 'path error' }, 500)
+    if (fn === 'get_member_reviews') {
+      return response([
+        {
+          id: id(902),
+          author_id: id(2).toUpperCase(),
+          author_first_name: 'Charlotte',
+          author_last_name: 'Test',
+          author_avatar_url: null,
+          context: 'Stayed in Oct 2026',
+          body: 'Wonderful guest!',
+          created_at: date,
+        },
+      ])
+    }
+    throw new Error('Unexpected request: ' + fn)
+  })
+
+  mount(
+    <Routes>
+      <Route element={<DemoLayout />}>
+        <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
+      </Route>
+    </Routes>,
+    [`/demo/members/${id(3)}`],
+  )
+
+  expect(await screen.findByText('Oliver Test')).toBeTruthy()
+  expect(await screen.findByText('You know')).toBeTruthy()
+  expect(screen.getByText('Wonderful guest!')).toBeTruthy()
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Community' }).getAttribute('aria-current')).toBe('page')
+  expect(screen.getByRole('link', { name: 'Profile' }).getAttribute('aria-current')).toBeNull()
+
+  cleanup()
+  mount(
+    <Routes>
+      <Route element={<DemoLayout />}>
+        <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
+      </Route>
+    </Routes>,
+    [`/demo/members/${id(99)}`],
+  )
+  expect(await screen.findByRole('heading', { level: 1, name: 'Member not found' })).toBeTruthy()
+
+  cleanup()
+  mount(
+    <Routes>
+      <Route element={<DemoLayout />}>
+        <Route path="/demo/members/:memberId" element={<MemberProfilePage />} />
+      </Route>
+    </Routes>,
+    [`/demo/members/${DEMO_USER_ID.toUpperCase()}`],
+  )
+  expect(await screen.findByText('Your profile')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Profile' }).getAttribute('aria-current')).toBe('page')
+  expect(screen.getByRole('link', { name: 'Community' }).getAttribute('aria-current')).toBeNull()
 })

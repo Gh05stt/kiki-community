@@ -120,16 +120,20 @@ export function MyNetworkSection({
             <NetworkCard
               key={member.id}
               member={member}
-              subtitle={`Vouched for by ${vouchedBy.join(' & ')}`}
+              subtitle={`Vouched for by ${vouchedBy}`}
             />
           ))}
         </div>
         {extended.isError && extended.error && (
           <RequestError error={extended.error} retry={extended.refetch} />
         )}
-        {!extended.isPending && !extended.isError && !extended.items.length && (
-          <p className="mt-4 text-sm text-muted">No one in your extended network yet.</p>
-        )}
+        {!voucher.isError &&
+          !query.isError &&
+          !extended.isPending &&
+          !extended.isError &&
+          !extended.items.length && (
+            <p className="mt-4 text-sm text-muted">No one in your extended network yet.</p>
+          )}
       </section>
     </>
   )

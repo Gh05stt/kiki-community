@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router'
-import { memberPath, type VouchPathNode } from '../lib/community'
+import { isSameMemberId, memberPath, type VouchPathNode } from '../lib/community'
 import { DEMO_USER_ID } from '../lib/config'
 import { Avatar } from './Avatar'
 
@@ -13,7 +13,9 @@ interface Props {
 
 function edgeLabel(prev: VouchPathNode, current: VouchPathNode) {
   if (current.edgeDirection === 'vouched_for_prev') {
-    return prev.id === DEMO_USER_ID ? 'vouched for you' : `vouched for ${prev.firstName}`
+    return isSameMemberId(prev.id, DEMO_USER_ID)
+      ? 'vouched for you'
+      : `vouched for ${prev.firstName}`
   }
   if (current.edgeDirection === 'prev_vouched_for') {
     return `vouched for ${current.firstName}`
@@ -44,8 +46,8 @@ export function VouchChain({ targetName, targetId, path, isPending = false }: Pr
       {bridge && <p className="mt-0.5 text-sm text-muted">Mutuals with {bridge.firstName}</p>}
       <div className="mt-5 flex items-start overflow-x-auto pb-2">
         {path.map((node, index) => {
-          const isViewer = node.id === DEMO_USER_ID
-          const isCurrent = node.id === targetId
+          const isViewer = isSameMemberId(node.id, DEMO_USER_ID)
+          const isCurrent = isSameMemberId(node.id, targetId)
           const clickable = !isViewer && !isCurrent
           const label = isViewer ? 'You' : node.firstName
 

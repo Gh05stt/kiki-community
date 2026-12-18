@@ -12,11 +12,19 @@ const items = [
   { label: 'Profile', icon: null, to: '/demo/profile' },
 ] as const
 
+function decodeSegment(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return null
+  }
+}
+
 export function CommunityNav({ viewer }: { viewer?: Member | null }) {
   const { pathname } = useLocation()
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
   const memberRouteId = normalizedPath.startsWith('/demo/members/')
-    ? decodeURIComponent(normalizedPath.slice('/demo/members/'.length))
+    ? decodeSegment(normalizedPath.slice('/demo/members/'.length))
     : null
   const isOwnMemberRoute = memberRouteId !== null && isSameMemberId(memberRouteId, DEMO_USER_ID)
   const baseClass =

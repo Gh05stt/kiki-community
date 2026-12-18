@@ -1,7 +1,6 @@
 import { Clock } from 'lucide-react'
 import { ClubCard } from '../components/ClubCard'
 import { InfoDialog } from '../components/CommunityDialog'
-import { CommunityNav } from '../components/CommunityNav'
 import { KikiLoader } from '../components/KikiLoader'
 import { MyNetworkSection } from '../components/NetworkSection'
 import { RequestError } from '../components/RequestError'
@@ -85,7 +84,6 @@ export function CommunityPage() {
             </a>
           </aside>
         </main>
-        <CommunityNav viewer={viewer.data} />
       </div>
       {!visible && panel && (
         <InfoDialog

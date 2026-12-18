@@ -57,7 +57,7 @@ it('retains rows on page failure, retries the precise cursor, and deduplicates o
   expect(outgoingParams[3].p_cursor_id).toBe(id(141))
 })
 
-it('deduplicates extended network members across multiple friends and excludes direct connections', async () => {
+it('renders extended network members from a valid invitation tree and rejects double-vouches', async () => {
   request.mockImplementation(async (url, init) => {
     const fn = String(url).split('/').pop()
     const body = JSON.parse(String(init?.body))
@@ -67,7 +67,34 @@ it('deduplicates extended network members across multiple friends and excludes d
       return response([row(3, 'Sophie')])
     }
     if (fn === 'get_vouched_members' && body.p_member_id === id(2)) {
-      return response([row(3, 'Sophie'), row(4, 'Oliver')])
+      return response([row(1, 'Rodger'), row(4, 'Oliver')])
+    }
+    if (fn === 'get_vouched_members' && body.p_member_id === id(3)) {
+      return response([row(5, 'Mia')])
+    }
+    throw new Error('Unexpected request: ' + fn)
+  })
+
+  mount(<CommunityPage />)
+  expect(await screen.findByText('Oliver Test')).toBeTruthy()
+  expect(await screen.findByText('Mia Test')).toBeTruthy()
+  expect(screen.getByText('Vouched for by Charlotte')).toBeTruthy()
+  expect(screen.getByText('Vouched for by Sophie')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // Corrupt graph where two friends both claim to have vouched for Oliver.
+  cleanup()
+  client.clear()
+  request.mockImplementation(async (url, init) => {
+    const fn = String(url).split('/').pop()
+    const body = JSON.parse(String(init?.body))
+    if (fn === 'get_member_profile') return response([row(1, 'Rodger')])
+    if (fn === 'get_voucher_members') return response([row(2, 'Charlotte')])
+    if (fn === 'get_vouched_members' && body.p_member_id === DEMO_USER_ID) {
+      return response([row(3, 'Sophie')])
+    }
+    if (fn === 'get_vouched_members' && body.p_member_id === id(2)) {
+      return response([row(4, 'Oliver')])
     }
     if (fn === 'get_vouched_members' && body.p_member_id === id(3)) {
       return response([row(4, 'Oliver')])
@@ -76,10 +103,8 @@ it('deduplicates extended network members across multiple friends and excludes d
   })
 
   mount(<CommunityPage />)
-  await screen.findByText('Oliver Test')
-
-  expect(screen.getByText('Vouched for by Charlotte & Sophie')).toBeTruthy()
-  expect(screen.getAllByText('Sophie Test')).toHaveLength(1)
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain('These invitation records are inconsistent.')
 })
 
 it('hides extended network empty state while loading, shows it when truly empty, and retries only failed queries', async () => {
@@ -231,9 +256,12 @@ it('does not close and reopen InfoDialog when copying the invite link, and close
   fireEvent.click(dialog)
   expect(screen.queryByRole('dialog')).toBeNull()
 
-  fireEvent.click(screen.getByText('How does this work?'))
+  const helpTrigger = screen.getByText('How does this work?')
+  helpTrigger.focus()
+  fireEvent.click(helpTrigger)
   fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(helpTrigger)
 })
 
 it('opens copied dialog when clipboard settles uninterrupted, but ignores stale resolution if another dialog opens first', async () => {
@@ -305,4 +333,16 @@ it('shows KikiLoader on first visit until primary data loads (without blocking o
   client.clear()
   mount(<CommunityPage />)
   expect(screen.queryByRole('status', { name: 'Loading Kiki' })).toBeNull()
+})
+
+it('does not show the extended network empty state when primary network queries fail', async () => {
+  request.mockImplementation(async (url) => {
+    const fn = String(url).split('/').pop()
+    if (fn === 'get_member_profile') return response([row(1, 'Rodger')])
+    return response({ message: 'db unavailable' }, 500)
+  })
+
+  mount(<CommunityPage />)
+  await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2))
+  expect(screen.queryByText('No one in your extended network yet.')).toBeNull()
 })

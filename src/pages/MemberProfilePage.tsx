@@ -10,12 +10,11 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Avatar } from '../components/Avatar'
-import { CommunityNav } from '../components/CommunityNav'
 import { MemberReviewsSection } from '../components/MemberReviewsSection'
 import { MemberRoomCard } from '../components/MemberRoomCard'
 import { RequestError } from '../components/RequestError'
 import { VouchChain } from '../components/VouchChain'
-import { formatMemberSince, memberPath } from '../lib/community'
+import { formatMemberSince, isSameMemberId, memberPath } from '../lib/community'
 import { DEMO_USER_ID } from '../lib/config'
 import { useMemberProfilePage } from '../lib/useMemberProfilePage'
 
@@ -23,7 +22,6 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
   const {
     isValidId,
     isOwnProfile,
-    viewer,
     profile,
     voucher,
     reviews,
@@ -137,7 +135,7 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
 
                 <div className="mt-5 flex flex-wrap gap-2.5">
                   {voucherMember &&
-                    (voucherMember.id === DEMO_USER_ID ? (
+                    (isSameMemberId(voucherMember.id, DEMO_USER_ID) ? (
                       <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm font-medium text-ink">
                         <Avatar member={voucherMember} className="size-5 rounded-full text-[9px]" />
                         Vouched by <strong>You</strong>
@@ -216,7 +214,6 @@ export function MemberProfilePage({ forcedMemberId }: { forcedMemberId?: string 
           </>
         )}
       </main>
-      <CommunityNav viewer={viewer.data} />
     </>
   )
 }

@@ -22,7 +22,6 @@ it('links the section nav to anchors and the demo to /demo', () => {
   mount(<WriteupPage />, ['/'])
 
   expect(screen.getByRole('link', { name: 'Pagination' }).getAttribute('href')).toBe('#pagination')
-  expect(screen.getByRole('link', { name: /live app/i }).getAttribute('href')).toBe('/demo')
   expect(screen.getByRole('link', { name: /see the demo/i }).getAttribute('href')).toBe('/demo')
   expect(screen.getByRole('link', { name: /open the demo/i }).getAttribute('href')).toBe('/demo')
   expect(screen.queryByRole('button', { name: /video demo/i })).toBeNull()

@@ -4,8 +4,9 @@ An invite-only community and member profile web app for Kiki, built with React 1
 
 ## Features
 
-- **Community overview (`/`)**: View your Kiki Club invite card, copy your invite code or shareable invite link, browse direct connections (who vouched for you and who you've vouched for) with cursor-based pagination, and explore your extended network.
-- **Member profiles (`/members/:memberId`, `/profile`)**: Inspect a member's bio, personal details, vouch chain ("How you know ..."), reviews from the community, and room listing details.
+- **Product & architecture writeup (`/`)**: Interactive walkthrough covering the product goals, Postgres schema, RPC contract, cursor-based pagination, and limitations, with direct links into the live demo.
+- **Community overview (`/demo`)**: View your Kiki Club invite card, copy your invite code or shareable invite link, browse direct connections (who vouched for you and who you've vouched for) with cursor-based pagination, and explore your extended network.
+- **Member profiles (`/demo/members/:memberId`, `/demo/profile`)**: Inspect a member's bio, personal details, vouch chain ("How you know ..."), reviews from the community, and room listing details.
 
 ## Getting Started
 

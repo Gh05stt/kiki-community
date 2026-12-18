@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { DemoLayout } from './components/DemoLayout'
 import { RootLayout } from './components/RootLayout'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteErrorPage } from './pages/RouteErrorPage'
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: 'demo',
+        Component: DemoLayout,
         children: [
           {
             index: true,

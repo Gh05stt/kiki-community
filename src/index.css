@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Keep in sync with PINNED_QUERY in src/pages/WriteupPage.tsx. */
+/* Keep in sync with PINNED_QUERY in src/lib/useWriteupPage.ts. */
 @custom-variant pinned (@media (min-width: 1024px) and (min-height: 680px) and (prefers-reduced-motion: no-preference));
 
 @theme {
@@ -37,9 +37,7 @@
   button:not(:disabled) {
     cursor: pointer;
   }
-}
 
-@layer base {
   h1,
   h2,
   h3 {

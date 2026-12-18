@@ -31,9 +31,12 @@ export function InfoDialog({
   useEffect(() => {
     const node = dialogRef.current
     if (!node) return
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (!node.open) node.showModal()
     return () => {
       if (node.open) node.close()
+      if (previousFocus?.isConnected) previousFocus.focus()
     }
   }, [])
 

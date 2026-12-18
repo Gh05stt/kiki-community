@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { memberPath, type MemberReview } from '../lib/community'
+import { isSameMemberId, memberPath, type MemberReview } from '../lib/community'
 import { DEMO_USER_ID } from '../lib/config'
 import { Avatar } from './Avatar'
 
@@ -38,8 +38,8 @@ export function MemberReviewsSection({
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {reviews.map((review) => {
-            const isViewer = review.authorId === DEMO_USER_ID
-            const isDirectFriend = directConnectionIds.has(review.authorId)
+            const isViewer = isSameMemberId(review.authorId, DEMO_USER_ID)
+            const isDirectFriend = directConnectionIds.has(review.authorId.toLowerCase())
             const header = (
               <div className="flex items-center gap-3">
                 <Avatar
