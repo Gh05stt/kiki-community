@@ -138,7 +138,7 @@ export function WriteupPage() {
               </p>
             </div>
 
-            <h3 className={subheadingClass}>Validating the data?</h3>
+            <h3 className={subheadingClass}>Validating the data</h3>
             <div className={proseClass}>
               <p>
                 The member ID format is validated before being sent to the database. Then, when the
@@ -212,9 +212,6 @@ export function WriteupPage() {
             <p>
               If two invites were accepted at exactly the same time, the ID breaks the tie. The
               outgoing index follows that same order for each inviter.
-            </p>
-            <p>
-              Page two starts after person 20. Starting after person 21 would skip them entirely.
             </p>
           </div>
         </section>
